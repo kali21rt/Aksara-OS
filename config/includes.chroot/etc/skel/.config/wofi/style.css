@@ -1,0 +1,28 @@
+/* quiet launcher: charcoal, a hairline, one accent on the current row */
+@define-color wf_bg #17130f;
+@define-color wf_surface #241d17;
+@define-color wf_text #d8ccb4;
+@define-color wf_line #6b5646;
+@define-color wf_signal #b49c62;
+
+window {
+  margin: 0;
+  border: 1px solid @wf_line;
+  background-color: @wf_bg;
+  font-family: "Noto Sans", sans-serif;
+  font-size: 14px;
+}
+#input {
+  margin: 8px;
+  padding: 6px 10px;
+  border: 1px solid @wf_line;
+  border-radius: 2px;
+  background-color: @wf_surface;
+  color: @wf_text;
+  box-shadow: none;
+}
+#input:focus { border-color: @wf_signal; }
+#outer-box, #inner-box, #scroll { background-color: transparent; }
+#entry { padding: 5px 12px; color: alpha(@wf_text, 0.8); }
+#entry:selected { background-color: @wf_surface; color: @wf_text; border-left: 2px solid @wf_signal; }
+#text { color: inherit; }

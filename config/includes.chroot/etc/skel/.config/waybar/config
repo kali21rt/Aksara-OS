@@ -1,0 +1,61 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 30,
+  "spacing": 0,
+  "modules-left": ["custom/launcher", "custom/files", "custom/terminal", "custom/browser", "custom/keys"],
+  "modules-center": ["clock", "custom/pasaran"],
+  "modules-right": ["custom/installer", "pulseaudio", "bluetooth", "network", "memory", "battery", "tray"],
+
+  "custom/launcher": { "format": "Apps", "tooltip": false, "on-click": "aksara-launcher" },
+  "custom/files": { "format": "Files", "tooltip": false, "on-click": "thunar" },
+  "custom/terminal": { "format": "Terminal", "tooltip": false, "on-click": "aksara-terminal" },
+  "custom/browser": { "format": "Web", "tooltip": false, "on-click": "firefox-esr" },
+  "custom/keys": { "format": "Keys", "tooltip": false, "on-click": "aksara-keys" },
+  "custom/installer": {
+    "exec": "aksara-live-installer --label",
+    "interval": "once",
+    "tooltip": false,
+    "on-click": "aksara-installer"
+  },
+  "custom/pasaran": {
+    "exec": "aksara-pasaran --waybar",
+    "return-type": "json",
+    "interval": 300
+  },
+  "clock": {
+    "format": "{:%a %d %b   %H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}"
+  },
+  "memory": {
+    "format": "<span alpha='60%'>mem</span> {percentage}%",
+    "tooltip-format": "{used:0.1f} GiB of {total:0.1f} GiB in use"
+  },
+  "network": {
+    "format-wifi": "{essid}",
+    "format-ethernet": "Wired",
+    "format-disconnected": "No network",
+    "tooltip-format": "{ifname}: {ipaddr}",
+    "on-click": "aksara-network"
+  },
+  "bluetooth": {
+    "format": "<span alpha='60%'>bt</span> {status}",
+    "format-disabled": "",
+    "format-no-controller": "",
+    "format-off": "<span alpha='60%'>bt</span> off",
+    "format-connected": "<span alpha='60%'>bt</span> {device_alias}",
+    "tooltip-format": "{controller_alias}: {num_connections} connected",
+    "on-click": "blueman-manager"
+  },
+  "pulseaudio": {
+    "format": "<span alpha='60%'>vol</span> {volume}%",
+    "format-muted": "<span alpha='60%'>vol</span> muted",
+    "on-click": "pavucontrol"
+  },
+  "battery": {
+    "format": "<span alpha='60%'>bat</span> {capacity}%",
+    "format-charging": "<span alpha='60%'>bat</span> {capacity}% charging",
+    "states": { "warning": 30, "critical": 15 }
+  },
+  "tray": { "spacing": 8 }
+}

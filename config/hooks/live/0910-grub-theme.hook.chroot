@@ -1,0 +1,17 @@
+#!/bin/sh
+T=/boot/grub/themes/aksara
+[ -f "$T/theme.txt" ] || { echo "ERROR: $T/theme.txt missing" >&2; exit 0; }
+N16="Unifont Regular 16"; N24="Unifont Regular 16"
+F=$(find /usr/share/fonts -iname 'JetBrainsMono-Regular.ttf' 2>/dev/null | head -n 1)
+[ -n "$F" ] || F=$(find /usr/share/fonts -iname 'DejaVuSansMono.ttf' 2>/dev/null | head -n 1)
+if [ -n "$F" ] && command -v grub-mkfont >/dev/null 2>&1; then
+  if grub-mkfont -n Aksara -s 16 -o "$T/aksara-16.pf2" "$F" && grub-mkfont -n Aksara -s 24 -o "$T/aksara-24.pf2" "$F"; then
+    a=$(grep -a -o 'Aksara [A-Za-z ]* 16' "$T/aksara-16.pf2" | head -n 1)
+    b=$(grep -a -o 'Aksara [A-Za-z ]* 24' "$T/aksara-24.pf2" | head -n 1)
+    if [ -n "$a" ] && [ -n "$b" ]; then N16="$a"; N24="$b"; fi
+  fi
+fi
+cp -f /usr/share/grub/unicode.pf2 "$T/unicode.pf2" 2>/dev/null || true
+sed -i "s|@FONT16@|$N16|g; s|@FONT24@|$N24|g" "$T/theme.txt"
+echo "GRUB theme fonts: $N16 / $N24"
+exit 0

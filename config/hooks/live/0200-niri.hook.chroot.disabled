@@ -1,0 +1,6 @@
+#!/bin/sh
+apt-get install -y niri 2>/dev/null \
+  && echo "niri terpasang dari repo" \
+  || echo "info: niri tidak ada di repo, hook 0210 akan mencoba membangun dari sumber"
+apt-get install -y fuzzel 2>/dev/null || true
+exit 0

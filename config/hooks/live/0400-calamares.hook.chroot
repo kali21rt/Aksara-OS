@@ -1,0 +1,46 @@
+#!/bin/sh
+set -e
+
+# --- pastikan config kita yang aktif, bukan bawaan Debian ---
+if ! grep -q '^branding: aksara' /etc/calamares/settings.conf; then
+  echo "ERROR: /etc/calamares/settings.conf bukan milik Aksara OS" >&2
+  exit 1
+fi
+
+# --- Calamares mencari branding di /usr/share; symlink dari /etc ---
+mkdir -p /usr/share/calamares/branding
+ln -sfn /etc/calamares/branding/aksara /usr/share/calamares/branding/aksara
+
+# --- wrapper peluncur: root lewat sudo (user live punya sudo NOPASSWD) ---
+cat > /usr/local/bin/aksara-installer <<'W'
+#!/bin/sh
+# Jalankan installer Aksara OS dari sesi live (OpenRC + elogind, tanpa systemd)
+if [ "$(id -u)" -ne 0 ]; then
+  exec sudo -E calamares "$@"
+fi
+exec calamares "$@"
+W
+chmod +x /usr/local/bin/aksara-installer
+
+mkdir -p /usr/share/icons/hicolor/scalable/apps
+cp /etc/calamares/branding/aksara/logo.svg /usr/share/icons/hicolor/scalable/apps/aksara-installer.svg
+
+cat > /usr/share/applications/aksara-installer.desktop <<'D'
+[Desktop Entry]
+Type=Application
+Name=Install Aksara OS
+Comment=Install Aksara OS to disk
+Exec=aksara-installer
+Icon=aksara-installer
+Terminal=false
+Categories=System;
+D
+
+# --- layanan yang dibutuhkan Calamares/kpmcore/polkit di sesi live ---
+for s in dbus elogind NetworkManager lightdm; do
+  rc-update add "$s" default >/dev/null 2>&1 || update-rc.d "$s" defaults >/dev/null 2>&1 || true
+done
+
+# --- cek modul openrc bawaan Calamares (hanya info di log build) ---
+ls /usr/lib/*/calamares/modules 2>/dev/null | grep -i services || echo "info: tidak ada modul services-*, pakai shellprocess"
+exit 0

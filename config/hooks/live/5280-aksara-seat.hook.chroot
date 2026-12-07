@@ -1,0 +1,25 @@
+#!/bin/sh
+# Aksara OS: niri asks elogind (libseat's logind backend) for the screen, keyboard and mouse.
+# seatd running next to elogind fought over the display once LightDM's login screen had
+# used it: niri started but found no screen (ThinkCentre M710q, login through LightDM).
+set -e
+LIB=$(ls /usr/lib/x86_64-linux-gnu/libseat.so.1* 2>/dev/null | head -n 1)
+if [ -z "$LIB" ] || ! grep -q 'org.freedesktop.login1' "$LIB"; then
+    echo "seat: KEEPING seatd: libseat has no logind backend ($LIB)"
+    exit 0
+fi
+dpkg-query -W -f='${Status}' elogind 2>/dev/null | grep -q 'install ok' \
+    || { echo "seat: elogind is not installed" >&2; exit 1; }
+if dpkg-query -W -f='${Status}' seatd 2>/dev/null | grep -q 'install ok'; then
+    # nothing else may go with it (niri needs libseat1)
+    OTHERS=$(apt-get -s purge seatd 2>/dev/null | sed -n 's/^\(Purg\|Remv\) \([^ ]*\).*/\2/p' | grep -vx seatd || true)
+    [ -z "$OTHERS" ] || { echo "seat: removing seatd would also remove: $OTHERS" >&2; exit 1; }
+    rc-update del seatd default >/dev/null 2>&1 || true
+    apt-get purge -y seatd >/dev/null || { echo "seat: could not remove seatd" >&2; exit 1; }
+fi
+S=/usr/local/bin/aksara-niri-session
+if [ -f "$S" ] && ! grep -q 'LIBSEAT_BACKEND' "$S"; then
+    sed -i '0,/^export XDG_SESSION_TYPE=wayland$/s//# Aksara OS: the screen and input devices come from elogind\nexport LIBSEAT_BACKEND="${LIBSEAT_BACKEND:-logind}"\n&/' "$S"
+    grep -q 'LIBSEAT_BACKEND' "$S" || { echo "seat: could not set LIBSEAT_BACKEND in $S" >&2; exit 1; }
+fi
+echo "seat: elogind (logind backend), seatd removed"

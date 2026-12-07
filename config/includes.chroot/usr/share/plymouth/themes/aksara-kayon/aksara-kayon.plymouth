@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Aksara Kayon
+Description=Aksara OS boot splash: small Kayon, dim aura, smooth progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/aksara-kayon
+ScriptFile=/usr/share/plymouth/themes/aksara-kayon/aksara-kayon.script

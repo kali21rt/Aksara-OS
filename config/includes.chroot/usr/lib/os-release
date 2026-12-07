@@ -1,0 +1,13 @@
+PRETTY_NAME="Aksara OS 0.6 (development)"
+NAME="Aksara OS"
+ID=aksara
+ID_LIKE="devuan debian"
+VERSION="0.6 (development)"
+VERSION_ID="0.6"
+VERSION_CODENAME="excalibur"
+VARIANT="Merbabu Edition"
+VARIANT_ID=merbabu
+ANSI_COLOR="38;2;214;190;80"
+HOME_URL="https://example.org/aksara-os"
+SUPPORT_URL="https://example.org/aksara-os/support"
+BUG_REPORT_URL="https://example.org/aksara-os/issues"

@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""aksara-motd: a short Nusantara greeting for new terminals (Gregorian date, Javanese weton, a proverb)."""
+import argparse
+import getpass
+import importlib.machinery
+import importlib.util
+import os
+import random
+import sys
+from datetime import datetime
+
+BIN = os.environ.get("AKSARA_BIN_DIR", "/usr/local/bin")
+
+QUOTES = [
+    ("Alon-alon waton kelakon.", "Slowly, as long as it gets done.", "Javanese proverb"),
+    ("Urip iku urup.", "Life is a flame: to live is to give light.", "Javanese proverb"),
+    ("Memayu hayuning bawana.", "Make the world beautiful and keep it so.", "Javanese philosophy"),
+    ("Rukun agawe santosa, crah agawe bubrah.", "Harmony makes us strong; discord makes us fall.", "Javanese proverb"),
+    ("Sapa nandur bakal ngunduh.", "Whoever plants will harvest.", "Javanese proverb"),
+    ("Nrimo ing pandum.", "Accept your portion with a grateful heart.", "Javanese wisdom"),
+    ("Aja dumeh.", "Do not be arrogant because of what you have or are.", "Javanese wisdom"),
+    ("Sepi ing pamrih, rame ing gawe.", "Free of selfish motives, full of work.", "Javanese wisdom"),
+    ("Becik ketitik, ala ketara.", "The good will be seen and the bad will be revealed.", "Javanese proverb"),
+    ("Ing ngarsa sung tuladha, ing madya mangun karsa, tut wuri handayani.",
+     "In front, set an example; in the middle, build spirit; behind, give encouragement.", "Ki Hajar Dewantara"),
+    ("Bhinneka Tunggal Ika.", "Unity in diversity.", "Mpu Tantular, Kakawin Sutasoma"),
+    ("Air tenang menghanyutkan.", "Still water runs deep.", "Indonesian proverb"),
+    ("Tong kosong nyaring bunyinya.", "An empty barrel makes the loudest sound.", "Indonesian proverb"),
+    ("Berakit-rakit ke hulu, berenang-renang ke tepian.",
+     "Paddle upstream now, swim ashore later: effort first, rest after.", "Malay pantun"),
+]
+EN_DAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+EN_MON = ["January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December"]
+ID_DAY = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+ID_MON = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus",
+          "September", "Oktober", "November", "Desember"]
+
+
+def load(name, filename):
+    path = os.path.join(BIN, filename)
+    try:
+        loader = importlib.machinery.SourceFileLoader(name, path)
+        spec = importlib.util.spec_from_loader(name, loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        return mod
+    except Exception:
+        return None
+
+
+def greeting(hour):
+    if hour < 11:
+        return "Sugeng enjing"
+    if hour < 15:
+        return "Sugeng siyang"
+    if hour < 18:
+        return "Sugeng sonten"
+    return "Sugeng ndalu"
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="aksara-motd",
+                                 description="Short Nusantara greeting: date, Javanese weton, a proverb.")
+    ap.add_argument("--plain", action="store_true", help="no colors")
+    ap.add_argument("--random", action="store_true", help="random proverb instead of the daily one")
+    ap.add_argument("--lang", choices=["en", "id"], default=os.environ.get("AKSARA_MOTD_LANG", "en"),
+                    help="language of the date line (default: en)")
+    ap.add_argument("--force", action="store_true", help="show even when disabled")
+    a = ap.parse_args()
+
+    cfg = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "aksara")
+    if not a.force and (os.environ.get("AKSARA_MOTD") == "0" or os.path.exists(os.path.join(cfg, "no-motd"))):
+        return
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+
+    now = datetime.now()
+    today = now.date()
+    days, mons = (ID_DAY, ID_MON) if a.lang == "id" else (EN_DAY, EN_MON)
+    datestr = "%s, %d %s %d" % (days[today.weekday()], today.day, mons[today.month - 1], today.year)
+
+    pas = load("aksara_pasaran", "aksara-pasaran")
+    weton = ""
+    if pas is not None:
+        weton = "%s %s" % pas.weton(today)[:2]
+
+    greet = greeting(now.hour)
+    try:
+        user = getpass.getuser()
+    except Exception:
+        user = ""
+    script = ""
+    tr = load("aksara_translit", "aksara-translit")
+    if tr is not None:
+        script = tr.translit(greet)
+
+    idx = random.randrange(len(QUOTES)) if a.random else today.toordinal() % len(QUOTES)
+    text, meaning, who = QUOTES[idx]
+
+    color = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and not a.plain
+    truecolor = os.environ.get("COLORTERM", "") in ("truecolor", "24bit")
+    gold, copper, dim = (("38;2;214;190;80", "38;2;214;118;34", "38;2;154;122;74") if truecolor
+                         else ("38;5;179", "38;5;172", "38;5;137"))
+
+    def c(code, s):
+        return "\x1b[%sm%s\x1b[0m" % (code, s) if color else s
+
+    print()
+    head = "%s, %s" % (greet, user) if user else greet
+    print("  " + c(gold, head) + (("   " + c(copper, script)) if script else ""))
+    print("  " + c(dim, datestr) + ((c(dim, "  \u00b7  ") + c(copper, weton)) if weton else ""))
+    print()
+    print("  " + c(gold, "\u201c%s\u201d" % text))
+    if a.lang == "id":
+        print("  " + c(dim, "\u2014 %s" % who))
+    else:
+        print("  " + c(dim, "%s  \u2014 %s" % (meaning, who)))
+    print()
+
+
+if __name__ == "__main__":
+    main()

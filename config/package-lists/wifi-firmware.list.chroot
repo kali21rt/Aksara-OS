@@ -1,0 +1,9 @@
+network-manager
+network-manager-gnome
+wireless-tools
+wpasupplicant
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-libertas
+firmware-misc-nonfree

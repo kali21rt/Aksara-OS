@@ -1,0 +1,5 @@
+# power-profiles-daemon has no OpenRC script on Devuan; aksara-power (pakem) sets the
+# power modes itself. It only came in as a recommendation of other packages.
+Package: power-profiles-daemon
+Pin: release *
+Pin-Priority: -1

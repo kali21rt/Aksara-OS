@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Aksara Audio
+Exec=aksara-audio-start
+NoDisplay=true

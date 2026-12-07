@@ -1,0 +1,15 @@
+#!/bin/sh
+command -v flatpak >/dev/null 2>&1 || { echo "ERROR: flatpak not installed" >&2; exit 0; }
+tries=0
+until flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 3 ]; then
+    echo "WARNING: could not add Flathub (network needed at build time)" >&2
+    break
+  fi
+  sleep 5
+done
+
+flatpak override --system --filesystem=xdg-config/gtk-3.0:ro --filesystem=xdg-config/gtk-4.0:ro || true
+apt-get install -y xdg-desktop-portal-gnome 2>/dev/null || true
+exit 0

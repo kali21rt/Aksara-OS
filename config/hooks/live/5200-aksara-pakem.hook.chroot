@@ -1,0 +1,29 @@
+#!/bin/sh
+# Install the "pakem" Niri desktop last, so earlier hooks cannot change its files.
+set -e
+S=/usr/share/aksara-pakem/root
+[ -d "$S" ] || { echo "pakem: staging tree missing" >&2; exit 1; }
+cp -a "$S/." /
+rm -rf /usr/share/aksara-pakem
+fc-cache -f >/dev/null 2>&1 || true
+# services pakem relies on (cron: daily package lists; chrony: the clock; elogind: lock before sleep)
+for s in cron chrony elogind udev; do
+  [ -e "/etc/init.d/$s" ] && { rc-update add "$s" default >/dev/null 2>&1 || update-rc.d "$s" defaults >/dev/null 2>&1 || true; }
+done
+# the build stops here when the desktop would be broken
+for b in aksara-bar aksara-palette aksara-lock aksara-settings aksara-user aksara-sleepwatch aksara-drives aksara-volume aksara-brightness aksara-power aksara-apps; do
+  [ -x "/usr/bin/$b" ] || { echo "pakem: /usr/bin/$b missing" >&2; exit 1; }
+done
+[ -x /usr/lib/aksara/aksara-user-admin ] || { echo "pakem: aksara-user-admin missing" >&2; exit 1; }
+[ -x /usr/lib/aksara/aksara-power-admin ] || { echo "pakem: aksara-power-admin missing" >&2; exit 1; }
+[ -f /usr/share/polkit-1/actions/org.aksara.admin.policy ] || { echo "pakem: polkit policy missing" >&2; exit 1; }
+grep -q 'org.aksara.power.manage' /usr/share/polkit-1/actions/org.aksara.admin.policy || { echo "pakem: polkit policy has no power action" >&2; exit 1; }
+command -v quickshell >/dev/null || { echo "pakem: quickshell is not installed" >&2; exit 1; }
+dpkg-query -W -f='${Version}' quickshell | grep -q '^0\.3\.' || { echo "pakem: quickshell is not 0.3.x" >&2; exit 1; }
+grep -q 'spawn-at-startup "aksara-bar"' /etc/skel/.config/niri/config.kdl || { echo "pakem: niri config does not start aksara-bar" >&2; exit 1; }
+if [ -x /usr/local/bin/niri ]; then
+  T=$(mktemp -d); cp -a /etc/skel/.config/niri "$T/"
+  /usr/local/bin/niri validate -c "$T/niri/config.kdl" || { echo "pakem: niri rejects the config" >&2; exit 1; }
+  rm -rf "$T"
+fi
+echo "pakem: installed $(cat /etc/skel/.config/quickshell/aksara/VERSION)"

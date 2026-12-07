@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs after live-build's own hooks: the system default language is en_US.UTF-8.
+grep -q '^en_US.UTF-8 UTF-8' /etc/locale.gen 2>/dev/null || echo 'en_US.UTF-8 UTF-8' >> /etc/locale.gen
+command -v locale-gen >/dev/null 2>&1 && locale-gen >/dev/null 2>&1 || true
+printf 'LANG=en_US.UTF-8\nLANGUAGE=en_US:en\n' > /etc/default/locale
+exit 0

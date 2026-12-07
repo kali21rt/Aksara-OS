@@ -1,0 +1,11 @@
+#!/bin/sh
+# The launcher watches the menu folders that exist at login. Flatpak makes its export
+# folder only with the first app, so make it now (empty): new apps then show at once.
+set -e
+mkdir -p /var/lib/flatpak/exports/share/applications /var/lib/flatpak/exports/share/icons/hicolor
+# Qt (the shell) lists the icon theme folders once, at start: a hicolor folder that only
+# appears with the first Flatpak app is never seen, so its icons fall back to a gear.
+# The same for apps installed per user (flatpak --user), through /etc/skel.
+mkdir -p /etc/skel/.local/share/flatpak/exports/share/applications \
+         /etc/skel/.local/share/flatpak/exports/share/icons/hicolor
+echo "flatpak: export folders ready (with icons/hicolor)"

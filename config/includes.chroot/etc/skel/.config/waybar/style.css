@@ -1,0 +1,64 @@
+/* aksara-bar: quiet, type-led top bar. One accent, a hairline, no icon row, no glow. */
+@import "aksara-theme.css";
+@import "aksara-accent.css";
+
+/* tokens: the only place colors are chosen */
+@define-color bar_bg @aksara_bg;
+@define-color bar_text @aksara_fg;
+@define-color bar_signal @aksara_accent_sync;
+@define-color bar_alert @aksara_urgent;
+
+* {
+  font-family: "Noto Sans", "Symbols Nerd Font", sans-serif;
+  font-size: 13px;
+  font-weight: normal;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+window#waybar {
+  background: @bar_bg;
+  color: @bar_text;
+  border-bottom: 1px solid alpha(@bar_text, 0.14);
+}
+
+/* everything is body text at reduced strength; the clock and the current item carry full strength */
+#custom-launcher, #custom-files, #custom-terminal, #custom-browser, #custom-keys {
+  color: alpha(@bar_text, 0.62);
+  padding: 0 12px;
+  transition: color 120ms ease;
+}
+#custom-launcher:hover, #custom-files:hover, #custom-terminal:hover,
+#custom-browser:hover, #custom-keys:hover {
+  color: @bar_text;
+}
+#custom-launcher {
+  color: @bar_text;
+  border-bottom: 1px solid @bar_signal;
+}
+
+#clock { color: @bar_text; padding: 0 8px; }
+#custom-pasaran { color: alpha(@bar_text, 0.62); padding: 0 6px; }
+
+/* the one action that matters on the live medium: outlined, not filled */
+#custom-installer {
+  color: @bar_signal;
+  border: 1px solid @bar_signal;
+  border-radius: 2px;
+  padding: 0 10px;
+  margin: 4px 8px;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+#custom-installer:hover { color: @bar_text; border-color: @bar_text; }
+
+#pulseaudio, #bluetooth, #network, #memory, #battery, #tray {
+  color: alpha(@bar_text, 0.62);
+  padding: 0 10px;
+}
+#pulseaudio.muted { color: alpha(@bar_text, 0.4); }
+#network.disconnected, #battery.critical { color: @bar_alert; }
+#pulseaudio:hover, #bluetooth:hover, #network:hover, #memory:hover { color: @bar_text; }
+#battery.warning { color: @bar_text; }

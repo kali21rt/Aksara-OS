@@ -1,0 +1,10 @@
+show=drun
+prompt=Apps
+width=460
+height=420
+location=center
+allow_images=true
+image_size=24
+insensitive=true
+no_actions=true
+hide_scroll=true

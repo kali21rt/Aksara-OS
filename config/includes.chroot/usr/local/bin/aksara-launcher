@@ -1,0 +1,16 @@
+#!/bin/sh
+# Aksara OS: shell launcher first when the Niri shell runs (one launcher for Super+D and Super+Space);
+# the launcher below stays for other sessions and when the shell is not running.
+if [ -n "${NIRI_SOCKET:-}" ] && quickshell -c aksara ipc call launcher toggle >/dev/null 2>&1; then
+    exit 0
+fi
+# Application launcher: wofi (mouse click, scroll and keyboard), fuzzel as a fallback.
+# Pressing the shortcut again closes it.
+pkill -x wofi && exit 0
+if command -v wofi >/dev/null 2>&1; then
+	exec wofi --show drun
+elif command -v fuzzel >/dev/null 2>&1; then
+	exec fuzzel
+fi
+echo "aksara-launcher: neither wofi nor fuzzel is installed" >&2
+exit 1

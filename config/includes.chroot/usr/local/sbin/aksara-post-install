@@ -1,0 +1,33 @@
+#!/bin/sh
+# Run by Calamares inside the TARGET system (chroot) after the user is created
+export DEBIAN_FRONTEND=noninteractive
+
+# live-only helpers
+rm -f /usr/local/bin/aksara-live-installer /usr/local/bin/aksara-installer \
+      /usr/share/applications/aksara-installer.desktop \
+      /etc/xdg/autostart/aksara-live-installer.desktop \
+      /etc/sudoers.d/90-aksara-installer \
+      /usr/local/sbin/aksara-apply-desktop
+rm -rf /usr/local/lib/calamares
+
+for f in /etc/skel/.config/niri/config.kdl /home/*/.config/niri/config.kdl \
+         /etc/skel/.config/i3/config /home/*/.config/i3/config /etc/i3/config; do
+  [ -f "$f" ] && sed -i '/aksara-live-installer/d' "$f"
+done
+for f in /etc/skel/.config/waybar/config /home/*/.config/waybar/config; do
+  [ -f "$f" ] && sed -i 's|"custom/installer", ||' "$f"
+done
+
+# LightDM: drop live autologin; sessions are never restricted
+for f in /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.d/*.conf; do
+  [ -f "$f" ] && sed -i '/^autologin-/d' "$f"
+done
+rm -f /etc/lightdm/lightdm.conf.d/99-aksara-default-session.conf
+
+apt-get purge -y live-boot live-boot-initramfs-tools live-config live-config-sysvinit || true
+apt-get purge -y calamares || true
+for s in dbus elogind NetworkManager lightdm; do
+  rc-update add "$s" default >/dev/null 2>&1 || update-rc.d "$s" defaults >/dev/null 2>&1 || true
+done
+rm -f "$0"
+exit 0

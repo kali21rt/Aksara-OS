@@ -1,0 +1,91 @@
+# aksara-kayon.script: Aksara OS boot splash (Kayon / gunungan) with an honest, indeterminate ring.
+# The real boot time is unknown, so nothing pretends to be a percentage.
+# Everything is a fraction of the screen, so it scales on any display.
+# The upper half stays empty on purpose: the firmware vendor logo
+# (Acer, Lenovo, ASUS, ...) is shown there before the splash starts.
+
+# ---------------------------------------------------------------- tunables --
+KAYON_HEIGHT_FRAC     = 0.20;   # Kayon height / screen height
+KAYON_CENTER_Y_FRAC   = 0.62;   # vertical centre of the Kayon (0 = top)
+GLOW_SIZE_MULT        = 1.6;    # aura size relative to the Kayon
+GLOW_ALPHA_MIN        = 0.08;   # dim aura with a gentle pulse
+GLOW_ALPHA_MAX        = 0.18;
+RING_SIZE_FRAC        = 0.045;  # ring diameter / screen height
+RING_GAP_FRAC         = 0.045;  # gap between the Kayon and the ring / screen height
+RING_TURNS_PER_SECOND = 0.9;
+FPS                   = 50;     # Plymouth script refresh rate
+TWO_PI                = 6.2831853;
+
+# -------------------------------------------------------------- background --
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+center_x = screen_w / 2;
+
+# ------------------------------------------------------------------ kayon ---
+kayon_src = Image("kayon.png");
+kayon_h   = Math.Int(screen_h * KAYON_HEIGHT_FRAC);
+kayon_w   = Math.Int(kayon_src.GetWidth() * kayon_h / kayon_src.GetHeight());
+kayon_cy  = Math.Int(screen_h * KAYON_CENTER_Y_FRAC);
+kayon_img = kayon_src.Scale(kayon_w, kayon_h);
+kayon_sprite = Sprite(kayon_img);
+kayon_sprite.SetPosition(center_x - kayon_w / 2, kayon_cy - kayon_h / 2, 20);
+
+glow_src = Image("glow.png");
+glow_h   = Math.Int(kayon_h * GLOW_SIZE_MULT);
+glow_w   = Math.Int(glow_src.GetWidth() * glow_h / glow_src.GetHeight());
+glow_img = glow_src.Scale(glow_w, glow_h);
+glow_sprite = Sprite(glow_img);
+glow_sprite.SetPosition(center_x - glow_w / 2, kayon_cy - glow_h / 2, 10);
+glow_sprite.SetOpacity(GLOW_ALPHA_MIN);
+
+# -------------------------------------------------------------------- ring --
+ring_d = Math.Int(screen_h * RING_SIZE_FRAC);
+if (ring_d < 28) {
+  ring_d = 28;
+}
+ring_base = Image("ring.png").Scale(ring_d, ring_d);
+ring_cx = center_x;
+ring_cy = Math.Int(kayon_cy + kayon_h / 2 + screen_h * RING_GAP_FRAC + ring_d / 2);
+ring_sprite = Sprite(ring_base);
+ring_sprite.SetPosition(ring_cx - ring_d / 2, ring_cy - ring_d / 2, 30);
+ring_alpha = 1.0;
+
+frame_count = 0;
+finishing   = 0;
+
+fun refresh_cb() {
+  frame_count = frame_count + 1;
+
+  local.angle = TWO_PI * frame_count * RING_TURNS_PER_SECOND / FPS;
+  local.img = ring_base.Rotate(local.angle);
+  ring_sprite.SetImage(local.img);
+  ring_sprite.SetPosition(ring_cx - local.img.GetWidth() / 2, ring_cy - local.img.GetHeight() / 2, 30);
+
+  if (finishing) {
+    ring_alpha = ring_alpha - 0.08;
+    if (ring_alpha < 0) {
+      ring_alpha = 0;
+    }
+    ring_sprite.SetOpacity(ring_alpha);
+  }
+
+  local.pulse = (Math.Sin(frame_count * 0.05) + 1) / 2;
+  glow_sprite.SetOpacity(GLOW_ALPHA_MIN + (GLOW_ALPHA_MAX - GLOW_ALPHA_MIN) * local.pulse);
+}
+Plymouth.SetRefreshFunction(refresh_cb);
+
+# the boot is complete: fade the ring out
+fun status_cb(status) {
+  if (status == "complete") {
+    finishing = 1;
+  }
+}
+Plymouth.SetUpdateStatusFunction(status_cb);
+
+fun quit_cb() {
+  ring_sprite.SetOpacity(0);
+}
+Plymouth.SetQuitFunction(quit_cb);

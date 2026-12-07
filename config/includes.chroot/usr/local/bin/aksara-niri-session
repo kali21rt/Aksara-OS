@@ -1,0 +1,78 @@
+#!/bin/sh
+# Aksara OS: one working D-Bus session bus for the whole session (Flatpak apps,
+# portals, notifications, tray). Xsession's 75dbus_dbus-launch may leave an address
+# whose bus is already gone (dbus-launch ties it to an X server this Wayland session
+# does not have), so check that the bus answers, not only that the variable is set.
+if [ -z "${AKSARA_DBUS_STARTED:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] || ! timeout 3 dbus-send --session --print-reply \
+        --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetId >/dev/null 2>&1; then
+        unset DBUS_SESSION_BUS_ADDRESS
+        export AKSARA_DBUS_STARTED=1
+        exec dbus-run-session -- "$0" "$@"
+    fi
+fi
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=niri
+export XDG_SESSION_DESKTOP=niri
+export MOZ_ENABLE_WAYLAND=1
+export QS_ICON_THEME="${QS_ICON_THEME:-Adwaita}"
+
+# Aksara OS: Flatpak apps in menus for everything this session starts
+# (/etc/profile.d runs for login shells only, and a display manager session is not one)
+for d in /var/lib/flatpak/exports/share "$HOME/.local/share/flatpak/exports/share"; do
+    case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+        *":$d:"*) ;;
+        *) XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$d" ;;
+    esac
+done
+export XDG_DATA_DIRS
+
+NIRI="$(command -v niri || true)"
+[ -n "$NIRI" ] || { echo "niri tidak ditemukan" >&2; exit 1; }
+
+mkdir -p "$HOME/.cache"
+exec >>"$HOME/.cache/aksara-niri-session.log" 2>&1
+
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-run-session >/dev/null 2>&1; then
+  exec dbus-run-session -- "$NIRI" --session
+fi
+
+# Aksara OS: on slower computers niri started while LightDM's login screen (Xorg) or the
+# boot splash (plymouthd) still held the graphics card. niri then logged
+# "error adding device: ... Resource temporarily unavailable", ran on without a screen
+# and never tried again (black screen, ThinkCentre M710q). Wait until both are gone
+# (10 s at most), and start niri again if it still could not open the card.
+LOG="$HOME/.cache/aksara-niri-session.log"
+i=0
+while [ "$i" -lt 40 ] && { pgrep -x plymouthd >/dev/null 2>&1 || pgrep -x Xorg >/dev/null 2>&1; }; do
+    sleep 0.25
+    i=$((i + 1))
+done
+echo "aksara-niri-session: display free after $i checks"
+
+stop_session_children() {
+    for p in aksara-bar quickshell waybar aksara-palette; do
+        pkill -u "$(id -u)" -x "$p" 2>/dev/null
+    done
+    pkill -u "$(id -u)" -f 'wl-paste --type' 2>/dev/null
+}
+
+tries=0
+while :; do
+    tries=$((tries + 1))
+    before=$(grep -c 'error adding device' "$LOG" 2>/dev/null)
+    "$NIRI" --session &
+    pid=$!
+    sleep 5
+    after=$(grep -c 'error adding device' "$LOG" 2>/dev/null)
+    if [ "${after:-0}" -gt "${before:-0}" ] && [ "$tries" -lt 3 ] && kill -0 "$pid" 2>/dev/null; then
+        echo "aksara-niri-session: niri could not open the graphics card, starting it again (try $tries)"
+        kill "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+        stop_session_children
+        sleep 1
+        continue
+    fi
+    wait "$pid"
+    exit $?
+done

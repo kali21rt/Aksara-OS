@@ -1,0 +1,14 @@
+#!/bin/sh
+CONF=/etc/lightdm/lightdm.conf.d/50-aksara-default-session.conf
+if { command -v niri >/dev/null 2>&1 || [ -x /usr/local/bin/niri ]; } \
+   && [ -f /usr/share/wayland-sessions/niri.desktop ]; then
+  echo "Default session LightDM: niri"
+else
+  echo "WARNING: niri tidak ada -> default session LightDM = cinnamon"
+  rm -f /usr/share/wayland-sessions/niri.desktop
+  sed -i 's/^\(user-session\|autologin-session\)=.*/\1=cinnamon/' "$CONF"
+fi
+
+echo "--- konfigurasi lightdm yang menyebut session (cek bentrok) ---"
+grep -rEn 'user-session|autologin-session' /etc/lightdm 2>/dev/null || true
+exit 0

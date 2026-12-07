@@ -1,0 +1,34 @@
+#!/bin/sh
+# Calamares 3.3 reads the capitalised style keys; the 3.2 names are kept for older builds.
+set -e
+D=/etc/calamares/branding/aksara
+A=/usr/share/aksara-brand
+[ -f "$D/branding.desc" ] || { echo "brand: branding.desc missing" >&2; exit 1; }
+# the OS logo (the ornamental kayon); the line logo stays with the desktop (pakem)
+[ -f "$A/kayon-os.png" ] || { echo "brand: $A/kayon-os.png missing" >&2; exit 1; }
+cp "$A/kayon-os.png" "$D/logo.png"
+cp "$A/kayon-os.png" "$D/welcome.png"
+rm -f "$D/logo.svg" "$D/welcome.svg"
+sed -i '/^style:/,$d' "$D/branding.desc"
+cat >> "$D/branding.desc" <<'STYLE'
+style:
+    SidebarBackground:        "#2b1a0e"
+    SidebarText:              "#efdfcd"
+    SidebarTextCurrent:       "#2b1a0e"
+    SidebarBackgroundCurrent: "#d6761e"
+    sidebarBackground:    "#2b1a0e"
+    sidebarText:          "#efdfcd"
+    sidebarTextSelect:    "#2b1a0e"
+    sidebarTextHighlight: "#d6761e"
+STYLE
+if [ ! -f /etc/calamares/modules/locale.conf ]; then
+  cat > /etc/calamares/modules/locale.conf <<'LOC'
+---
+region: "Asia"
+zone: "Jakarta"
+geoip:
+    style: "none"
+LOC
+fi
+grep -q 'SidebarBackground:' "$D/branding.desc" || { echo "brand: style keys not written" >&2; exit 1; }
+echo "brand: Calamares branding done"

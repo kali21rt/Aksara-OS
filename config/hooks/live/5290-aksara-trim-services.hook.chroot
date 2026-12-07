@@ -1,0 +1,11 @@
+#!/bin/sh
+# Aksara OS: a desktop needs no mobile-modem manager, network service discovery or rsync
+# server at boot. SysRq fully on, so Alt+PrtSc+R/E/I/S/U/B always works on a frozen screen.
+for s in ModemManager modemmanager avahi-daemon rsync; do
+    for lvl in boot default; do
+        [ -e "/etc/runlevels/$lvl/$s" ] && rc-update del "$s" "$lvl" >/dev/null 2>&1 && echo "trim: $s off"
+    done
+done
+mkdir -p /etc/sysctl.d
+echo 'kernel.sysrq = 1' > /etc/sysctl.d/90-aksara-sysrq.conf
+echo "trim: done (SysRq on)"

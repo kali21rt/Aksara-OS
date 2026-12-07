@@ -1,0 +1,9 @@
+#!/bin/sh
+chmod 0755 /usr/local/bin/aksara-live-installer /usr/local/bin/aksara-niri-session /usr/local/sbin/aksara-post-install
+chmod 0440 /etc/sudoers.d/90-aksara-installer
+visudo -cf /etc/sudoers.d/90-aksara-installer >/dev/null 2>&1 || rm -f /etc/sudoers.d/90-aksara-installer
+
+if [ -f /etc/i3/config ] && ! grep -q aksara-live-installer /etc/i3/config; then
+  echo 'exec --no-startup-id aksara-live-installer' >> /etc/i3/config
+fi
+exit 0

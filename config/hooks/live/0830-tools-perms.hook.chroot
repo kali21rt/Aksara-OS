@@ -1,0 +1,8 @@
+#!/bin/sh
+cd /usr/local/bin || exit 0
+chmod 0755 aksara aksara-terminal aksara-launcher aksara-audio-start aksara-wallpaper \
+           aksara-translit aksara-pasaran aksara-motd aksara-accent aksara-keys \
+           aksara-sound aksara-sound-watch aksara-sound-notify 2>/dev/null
+chmod 0755 /usr/local/sbin/aksara-apply-desktop /usr/local/sbin/aksara-plymouth-quit 2>/dev/null
+find /usr/share/sounds/aksara /usr/share/aksara -type f -exec chmod 644 {} + 2>/dev/null
+exit 0

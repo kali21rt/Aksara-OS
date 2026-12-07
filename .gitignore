@@ -1,0 +1,40 @@
+# Build output and caches (made again by build-iso.sh / build.sh)
+/chroot/
+/binary/
+/.build/
+/cache/
+/cache-*/
+/logs/
+/backups/
+/local/
+*.iso
+*.iso.sha256
+*.img
+*.qcow2
+*.log
+# Written by "lb config" on every build
+/config/binary
+/config/bootstrap
+/config/chroot
+/config/common
+/config/source
+/config/build
+# pakem: unpacked tarball and its staged copy (pakem has its own repository)
+/pakem/
+/config/includes.chroot/usr/share/aksara-pakem/
+# Programs built or copied by build-iso.sh
+/config/includes.chroot/usr/local/bin/matugen
+/config/includes.chroot/usr/local/bin/xwayland-satellite
+/config/includes.chroot/usr/local/bin/aksara-measure-memory
+/config/includes.chroot/usr/local/bin/niri
+# Old backups from the 0.4 and 0.5 days
+/backup-*/
+# Old script copies
+*.bak
+*~
+# Lists written by live-build on every build
+*.contents
+*.files
+*.packages
+chroot.packages.*
+binary.modified_timestamps

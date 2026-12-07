@@ -1,0 +1,79 @@
+#!/bin/sh
+# aksara-wallpaper: wallpaper manager for Aksara OS (swaybg); keeps the accent color in sync
+#   aksara-wallpaper [restore]   apply saved wallpaper, or the default
+#   aksara-wallpaper set FILE    set and remember a wallpaper
+#   aksara-wallpaper random      pick a random one from the system folder
+#   aksara-wallpaper list        list available wallpapers
+#   aksara-wallpaper reset       forget saved choice, use the default
+DIR="${AKSARA_BG_DIR:-/usr/share/backgrounds/aksara}"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/aksara"
+STATE="$CFG/wallpaper"
+
+list() {
+  find -L "$DIR" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) 2>/dev/null | sort
+}
+
+default_file() {
+  for n in default.jpg default.jpeg default.png; do
+    if [ -f "$DIR/$n" ]; then echo "$DIR/$n"; return; fi
+  done
+  list | head -n 1
+}
+
+sync_accent() {
+  if [ "$(cat "$CFG/accent-mode" 2>/dev/null)" != manual ] && command -v aksara-accent >/dev/null 2>&1; then
+    aksara-accent sync --quiet >/dev/null 2>&1 &
+  fi
+}
+
+apply() {
+  old=$(pgrep -x swaybg 2>/dev/null)
+  if [ -n "$1" ] && [ -f "$1" ]; then
+    setsid -f swaybg -i "$1" -m fill >/dev/null 2>&1
+  else
+    setsid -f swaybg -c '#17130f' >/dev/null 2>&1
+  fi
+  if [ -n "$old" ]; then
+    sleep 0.5
+    # shellcheck disable=SC2086
+    kill $old 2>/dev/null
+  fi
+  sync_accent
+}
+
+remember() {
+  mkdir -p "$CFG"
+  printf '%s\n' "$1" > "$STATE"
+}
+
+case "${1:-restore}" in
+  restore)
+    f=""
+    [ -f "$STATE" ] && f=$(cat "$STATE")
+    [ -f "$f" ] || f=$(default_file)
+    apply "$f"
+    ;;
+  set)
+    [ -f "$2" ] || { echo "File not found: $2" >&2; exit 1; }
+    f=$(readlink -f "$2")
+    remember "$f"
+    apply "$f"
+    ;;
+  random)
+    f=$(list | shuf -n 1)
+    [ -n "$f" ] || { echo "No wallpapers found in $DIR" >&2; exit 1; }
+    remember "$f"
+    apply "$f"
+    ;;
+  list)
+    list
+    ;;
+  reset)
+    rm -f "$STATE"
+    apply "$(default_file)"
+    ;;
+  *)
+    echo "Usage: aksara-wallpaper [restore|set FILE|random|list|reset]" >&2
+    exit 2
+    ;;
+esac

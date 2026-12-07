@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+lb config noauto \
+  --mode debian \
+  --distribution excalibur \
+  --parent-distribution excalibur \
+  --architectures amd64 \
+  --linux-flavours amd64 \
+  --archive-areas "main contrib non-free non-free-firmware" \
+  --mirror-bootstrap "http://pkgmaster.devuan.org/merged" \
+  --mirror-chroot "http://pkgmaster.devuan.org/merged" \
+  --mirror-binary "http://pkgmaster.devuan.org/merged" \
+  --security true --updates true --backports false \
+  --mirror-chroot-security "http://pkgmaster.devuan.org/merged" \
+  --mirror-binary-security "http://pkgmaster.devuan.org/merged" \
+  --parent-mirror-chroot-security "http://pkgmaster.devuan.org/merged" \
+  --parent-mirror-binary-security "http://pkgmaster.devuan.org/merged" \
+  --apt-secure false \
+  --initsystem sysvinit \
+  --binary-images iso-hybrid \
+  --bootloaders "grub-pc,grub-efi" \
+  --debian-installer none \
+  --memtest none \
+  --firmware-chroot false \
+  --iso-application "Aksara OS" \
+  --iso-volume "AKSARA_OS_0_98" \
+  --iso-publisher "Aksara OS" \
+  --image-name "aksara-os-0.98" \
+  --bootappend-live "boot=live components quiet splash username=aksara hostname=aksara-os locales=en_US.UTF-8 keyboard-layouts=us timezone=Asia/Jakarta" \
+  "${@}"

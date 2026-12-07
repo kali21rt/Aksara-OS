@@ -1,0 +1,42 @@
+# init & sesi (tanpa systemd)
+sysvinit-core
+openrc
+elogind
+libpam-elogind
+polkitd
+pkexec
+dbus
+dbus-x11
+# live system
+live-boot
+live-config-sysvinit
+# kernel & firmware
+linux-image-amd64
+firmware-linux-free
+# X11 + display manager
+xorg
+xserver-xorg
+lightdm
+lightdm-gtk-greeter
+# i3wm
+i3
+i3status
+suckless-tools
+xterm
+# Cinnamon
+# Wayland / Niri (niri sendiri dicoba lewat hook)
+xwayland
+foot
+# jaringan & umum
+network-manager
+network-manager-gnome
+firefox-esr
+sudo
+git
+curl
+wget
+vim
+nano
+ca-certificates
+fonts-dejavu
+fonts-noto-core

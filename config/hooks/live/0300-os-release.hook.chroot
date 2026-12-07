@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null 2>&1 || true
+rm -f /usr/lib/os-release /etc/os-release
+cat > /usr/lib/os-release <<'OSR'
+PRETTY_NAME="Aksara OS 0.98 (beta)"
+NAME="Aksara OS"
+ID=aksara
+ID_LIKE="devuan debian"
+VERSION="0.98 (beta)"
+VERSION_ID="0.98"
+VERSION_CODENAME="excalibur"
+VARIANT="Beta"
+VARIANT_ID=beta
+ANSI_COLOR="38;2;214;190;80"
+HOME_URL="https://github.com/kali21rt/Aksara-OS"
+SUPPORT_URL="https://github.com/kali21rt/Aksara-OS/issues"
+BUG_REPORT_URL="https://github.com/kali21rt/Aksara-OS/issues"
+OSR
+ln -s ../usr/lib/os-release /etc/os-release
+printf 'Aksara OS %s \\n \\l\n\n' '0.98 (beta)' > /etc/issue
+printf 'Aksara OS %s\n' '0.98 (beta)' > /etc/issue.net
+exit 0

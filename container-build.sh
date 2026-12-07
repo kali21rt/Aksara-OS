@@ -1,0 +1,185 @@
+#!/bin/bash
+# container-build.sh: ISO build + verification (runs inside the Debian 12 container)
+set -uo pipefail
+export DEBIAN_FRONTEND=noninteractive
+cd /work
+mkdir -p logs
+LOG="logs/build-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG") 2>&1
+
+die() {
+  echo; echo "##### BUILD FAILED: $* #####"
+  echo "Last completed stage:"; ls -1tr .build 2>/dev/null | tail -5
+  rm -f /work/*.iso /work/*.iso.sha256
+  sleep 1; exit 1
+}
+
+echo "== Aksara OS build start: $(date) =="
+rm -f /work/*.iso /work/*.iso.sha256            # never leave a stale ISO behind
+
+apt-get update || die "apt update"
+apt-get install -y live-build debootstrap curl ca-certificates xorriso squashfs-tools \
+  syslinux syslinux-common isolinux grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools \
+  || die "build tools"
+
+# debootstrap (Debian) has no 'excalibur' script yet
+ln -sf /usr/share/debootstrap/scripts/trixie /usr/share/debootstrap/scripts/excalibur
+
+KURL="http://pkgmaster.devuan.org/devuan/pool/main/d/devuan-keyring/"
+KDEB="$(curl -fsSL "$KURL" | grep -o 'devuan-keyring_[^"<>]*_all\.deb' | sort -uV | tail -1)"
+[ -n "$KDEB" ] || die "Devuan keyring not found"
+curl -fsSL -o /tmp/devuan-keyring.deb "${KURL}${KDEB}" || die "keyring download"
+dpkg -i /tmp/devuan-keyring.deb || die "keyring install"
+
+lb clean --purge || true
+rm -rf /work/.build /work/chroot /work/binary         # no stale stages
+lb config --debootstrap-options "--variant=minbase" || die "lb config"
+lb build  || die "lb build (look for 'E:' or 'Unable to locate package' in the log)"
+
+# ---------------------------------------------------------------- verification
+echo; echo "== VERIFICATION =="
+R=/work/chroot
+MODE=$(cat /work/.build-mode 2>/dev/null || echo xfce)
+BL=$(sed -n 's/.*--bootloaders "\([^"]*\)".*/\1/p' /work/auto/config | head -n 1)
+MISS=0
+chk()  { if [ -e "$R/$1" ]; then echo "  OK     $1"; else echo "  MISSING $1"; MISS=$((MISS+1)); fi; }
+need() { if eval "$2"; then echo "  OK     $1"; else echo "  FAILED $1"; MISS=$((MISS+1)); fi; }
+
+echo "-- system files --"
+chk etc/aksara-build-id
+chk etc/calamares/branding/aksara/branding.desc
+chk etc/lightdm/lightdm.conf.d/50-aksara-default-session.conf
+chk etc/skel/.config/niri/config.kdl
+chk etc/skel/.config/niri/aksara-theme.kdl
+chk etc/skel/.config/niri/aksara-accent.kdl
+chk etc/skel/.config/waybar/aksara-theme.css
+chk etc/skel/.config/waybar/aksara-accent.css
+chk usr/bin/flatpak
+chk usr/bin/waybar
+need "build hooks ran (VERSION_ID in os-release)" "grep -q '^VERSION_ID=\"0.98\"' $R/etc/os-release"
+need "os-release parses cleanly" "[ -z \"\$(chroot $R sh -c '. /etc/os-release' 2>&1)\" ]"
+need "os-release ID=aksara" "chroot $R sh -c '. /etc/os-release; test \"\$ID\" = aksara'"
+need "branding: Aksara OS 0.98" "grep -q 'Aksara OS 0.98' $R/etc/calamares/branding/aksara/branding.desc"
+need "branding: welcomeStyleCalamares=true" "grep -q 'welcomeStyleCalamares: true' $R/etc/calamares/branding/aksara/branding.desc"
+need "session LightDM = $MODE" "grep -q '^user-session=$MODE' $R/etc/lightdm/lightdm.conf.d/50-aksara-default-session.conf"
+need "LightDM does not restrict sessions" "! grep -rEqs '^(allowed|hidden)-sessions' $R/etc/lightdm"
+need "locale default en_US.UTF-8" "grep -q '^LANG=en_US.UTF-8' $R/etc/default/locale"
+need "Flathub registered system-wide" "grep -rqs flathub $R/var/lib/flatpak/repo/config"
+need "systemd-sysv NOT installed" "! chroot $R dpkg-query -W -f='\${Status}' systemd-sysv 2>/dev/null | grep -q 'install ok installed'"
+if [ "$MODE" = niri ]; then
+  chk usr/local/bin/niri
+  chk usr/share/wayland-sessions/niri.desktop
+  need "niri: all libraries present" "! chroot $R ldd /usr/local/bin/niri 2>&1 | grep -q 'not found'"
+fi
+
+echo "-- packages --"
+for p in swaylock swaybg foot waybar thunar firefox-esr btop pavucontrol pipewire wireplumber \
+         plymouth i3 lightdm calamares python3-pil; do
+  need "package $p" "chroot $R dpkg-query -W -f='\${Status}' $p 2>/dev/null | grep -q 'install ok installed'"
+done
+need "fastfetch installed" "[ -x $R/usr/bin/fastfetch ] || [ -x $R/usr/local/bin/fastfetch ]"
+
+echo "-- Aksara tools --"
+for t in aksara aksara-live-installer aksara-terminal aksara-launcher aksara-audio-start aksara-wallpaper \
+         aksara-translit aksara-pasaran aksara-motd aksara-accent aksara-keys aksara-sound \
+         aksara-sound-watch aksara-sound-notify; do chk usr/local/bin/$t; done
+chk usr/bin/aksara-theme
+for s in login logout notify switch; do chk usr/share/sounds/aksara/$s.wav; done
+for s in niri i3 xfce cinnamon; do chk usr/share/aksara/shortcuts/$s.tsv; done
+need "terminal stays clean: no fastfetch autorun" "! grep -q fastfetch $R/etc/skel/.bashrc"
+need "Nusantara MOTD hooked into .bashrc" "grep -q aksara-motd $R/etc/skel/.bashrc"
+need "aksara-motd runs" "AKSARA_BIN_DIR=/usr/local/bin chroot $R python3 /usr/local/bin/aksara-motd --plain --force >/dev/null"
+
+echo "-- Plymouth --"
+chk usr/share/plymouth/themes/aksara-kayon/kayon.png
+chk usr/share/plymouth/themes/aksara-kayon/bar-gradient.png
+chk usr/share/plymouth/themes/aksara-kayon/aksara-kayon.script
+chk usr/share/plymouth/themes/aksara-kayon/aksara-kayon.plymouth
+need "plymouth theme = aksara-kayon" "grep -q 'aksara-kayon' $R/etc/plymouth/plymouthd.conf"
+
+echo "-- GRUB theme --"
+chk boot/grub/themes/aksara/theme.txt
+chk boot/grub/themes/aksara/background.png
+chk boot/grub/themes/aksara/menu_c.png
+chk boot/grub/themes/aksara/select_c.png
+need "theme font names filled in" "! grep -q '@FONT' $R/boot/grub/themes/aksara/theme.txt"
+case "$BL" in
+  *grub*)
+    need "live GRUB menu themed" "grep -q aksara-theme /work/binary/boot/grub/grub.cfg"
+    need "live GRUB theme files" "[ -f /work/binary/boot/grub/aksara-theme/theme.txt ]"
+    ;;
+  *) echo "  (bootloaders=$BL: live GRUB theme checks skipped)" ;;
+esac
+
+echo "-- Calamares --"
+chk etc/calamares/modules/packagechooser_desktop.conf
+chk usr/local/lib/calamares/modules/aksaradesktop/main.py
+chk usr/local/lib/calamares/modules/aksaradesktop/module.desc
+need "settings.conf: packagechooser@desktop" "grep -q 'packagechooser@desktop' $R/etc/calamares/settings.conf"
+need "settings.conf: aksaradesktop" "grep -q '^      - aksaradesktop' $R/etc/calamares/settings.conf"
+need "Calamares packagechooser module" "find $R/usr/lib -path '*calamares/modules/packagechooser*' | grep -q ."
+need "Calamares python modules (bootloader)" "find $R/usr/lib -path '*calamares/modules/bootloader/main.py' | grep -q ."
+need "installed GRUB uses the Aksara theme" "grep -q 'GRUB_THEME' $R/etc/calamares/modules/grubcfg.conf"
+need "Calamares fstab.conf has mountOptions" "grep -q '^mountOptions:' $R/etc/calamares/modules/fstab.conf"
+need "Calamares mount.conf binds /dev into the target" "grep -q 'mountPoint: /dev' $R/etc/calamares/modules/mount.conf"
+need "Calamares machineid step is turned off (no dbus-uuidgen)" "grep -q '^dbus: false' $R/etc/calamares/modules/machineid.conf"
+need "post-install creates the machine id" "grep -q 'aksara-machine-id' $R/usr/local/sbin/aksara-post-install"
+
+echo "-- fonts --"
+need "font JetBrains Mono" "find $R/usr/share/fonts -iname 'JetBrainsMono*' | grep -q ."
+need "font Noto Sans Javanese" "find $R/usr/share/fonts -iname 'NotoSansJavanese*' | grep -q ."
+need "font Font Awesome" "find $R/usr/share/fonts -iname 'fontawesome*' | grep -q ."
+
+echo "-- other LightDM session definitions (informational) --"
+grep -rEn '^(user-session|autologin-session)' $R/etc/lightdm $R/usr/share/lightdm 2>/dev/null || true
+echo "-- size (informational; target ~2.5 GB) --"
+du -sh $R 2>/dev/null | sed 's/^/  rootfs:   /'
+du -h /work/binary/live/filesystem.squashfs 2>/dev/null | sed 's/^/  squashfs: /' || true
+
+# --- POLISH CHECKS (polish-v06) ---
+echo "-- polish checks --"
+need "no XFCE or Cinnamon (they come with Aksara OS 1)" '! chroot "$R" dpkg-query -W -f="\${Status}\n" cinnamon xfce4 2>/dev/null | grep -q "install ok installed"'
+need "package fish (optional shell)" 'chroot "$R" dpkg-query -W -f="\${Status}" fish 2>/dev/null | grep -q "install ok installed"'
+need "desktop chooser is text-only: no preview images" '! ls "$R"/usr/share/aksara/previews/*.png >/dev/null 2>&1'
+need "aksara CLI has install/search/remove" 'grep -q cmd_install "$R/usr/local/bin/aksara" && sh -n "$R/usr/local/bin/aksara"'
+need "plymouth quit lets the bar finish first" 'grep -q "status=complete" "$R/usr/local/sbin/aksara-plymouth-quit"'
+need "plymouth script handles the complete status" 'grep -q SetUpdateStatusFunction "$R/usr/share/plymouth/themes/aksara-kayon/aksara-kayon.script"'
+need "login screen background is charcoal" 'grep -q "^background=#17130f" "$R/etc/lightdm/lightdm-gtk-greeter.conf"'
+need "identity accent is the muted brass" 'grep -q "#b49c62" "$R/usr/local/bin/aksara-accent"'
+need "no vivid legacy colors in the GRUB theme" '! grep -qiE "#(d6be50|d6761e|e0533a|1a0f08)" "$R/boot/grub/themes/aksara/theme.txt" 2>/dev/null'
+grep -rniE "#(d6be50|d6761e|e0533a|1a0f08)" "$R/etc/skel/.config" "$R/boot/grub/themes/aksara/theme.txt" 2>/dev/null | head -n 8 | sed 's|^|    legacy color: |' || true
+need "fallback waybar (pakem) is present" 'grep -q "aksara-bar" "$R/etc/skel/.config/waybar/style.css" && test -s "$R/etc/skel/.config/waybar/config"'
+need "no stock wallpapers left (only the Aksara one)" '! find "$R/usr/share/backgrounds" "$R/usr/share/images/desktop-base" \( -type f -o -type l \) \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.svg" -o -iname "*.webp" \) ! -path "*/backgrounds/aksara/*" 2>/dev/null | grep -q .'
+need "Plymouth ring asset and rotating script" 'test -f "$R/usr/share/plymouth/themes/aksara-kayon/ring.png" && grep -q Rotate "$R/usr/share/plymouth/themes/aksara-kayon/aksara-kayon.script"'
+need "boot starts services one at a time (rc_parallel NO), no saned" '! grep -q "^rc_parallel=.YES." "$R/etc/rc.conf" && ! test -e "$R/etc/runlevels/default/saned"'
+need "bar can open network settings" 'grep -q aksara-network "$R/etc/skel/.config/waybar/config" && test -x "$R/usr/local/bin/aksara-network"'
+need "launcher is wofi (mouse and scroll)" 'grep -q wofi "$R/usr/local/bin/aksara-launcher" && test -f "$R/etc/skel/.config/wofi/style.css"'
+need "chooser lists two desktops (niri, i3)" '[ "$(grep -c "^    - id:" "$R/etc/calamares/modules/packagechooser_desktop.conf")" -eq 2 ]'
+need "aksaradesktop accepts cinnamon" 'grep -q cinnamon "$R/usr/local/lib/calamares/modules/aksaradesktop/main.py"'
+need "apply-desktop handles cinnamon" 'grep -q "CINNAMON_PKGS" "$R/usr/local/sbin/aksara-apply-desktop"'
+for f in kayon glow bar-track bar-fill; do chk usr/share/plymouth/themes/aksara-kayon/$f.png; done
+need "fastfetch logo is the compact 22-row Kayon" '[ "$(wc -l < "$R/usr/share/aksara/themes/batik-malam/fastfetch/logo.txt")" -eq 22 ]'
+need "GRUB menu box is compact" 'grep -q "width = 380" "$R/boot/grub/themes/aksara/theme.txt"'
+need "bash stays the default shell (adduser/useradd)" '! grep -qE "^(DSHELL|SHELL)=.*fish" "$R/etc/adduser.conf" "$R/etc/default/useradd" 2>/dev/null'
+need "Calamares users.conf does not select fish" '! grep -qi "fish" "$R/etc/calamares/modules/users.conf" 2>/dev/null'
+need "root login shell is bash" '[ "$(chroot "$R" getent passwd root | cut -d: -f7)" = /bin/bash ]'
+need "live autologin service is installed" '[ -x "$R/etc/init.d/aksara-live-autologin" ]'
+need "live autologin service is enabled" '[ -L "$R/etc/runlevels/default/aksara-live-autologin" ]'
+need "no autologin baked into the image (live only)" '! ls "$R"/etc/lightdm/lightdm.conf.d/*autologin* 2>/dev/null | grep -q . && ! grep -qE "^autologin-user=" "$R/etc/lightdm/lightdm.conf" 2>/dev/null'
+# --- END POLISH CHECKS ---
+if [ "$MISS" -gt 0 ]; then
+  echo "If 'build hooks ran' FAILED, hooks were not executed: mv config/hooks/normal/*.hook.chroot config/hooks/live/"
+  die "rootfs verification: $MISS item(s) failed"
+fi
+
+# ---------------------------------------------------------------- naming
+for f in /work/*.hybrid.iso; do
+  [ -e "$f" ] && mv -f "$f" "${f%.hybrid.iso}.iso"
+done
+ISO=$(ls /work/*.iso 2>/dev/null | head -n 1)
+[ -n "$ISO" ] || die "no ISO found after the build"
+( cd /work && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256" )
+
+echo; echo "== BUILD OK: $ISO ($(du -h "$ISO" | cut -f1)) =="
+cat /work/chroot/etc/aksara-build-id
+sleep 1

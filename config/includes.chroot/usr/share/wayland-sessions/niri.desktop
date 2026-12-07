@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Niri
+Comment=Scrolling compositor Wayland (Aksara OS)
+Exec=aksara-niri-session
+Type=Application
+DesktopNames=niri

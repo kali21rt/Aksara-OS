@@ -1,0 +1,26 @@
+## Apps
+Super+Return | Open terminal
+Super+T | Open terminal
+Super+D | Application launcher
+Super+E | File manager (Thunar)
+Super+B | Web browser (Firefox)
+Super+Alt+L | Lock the screen
+Super+Shift+I | Install Aksara OS (live session)
+## Windows
+Super+Q | Close window
+Super+Left / Right | Focus previous / next column
+Super+Shift+Left / Right | Move column left / right
+Super+R | Cycle column width presets
+Super+F | Maximize column
+Super+Shift+F | Fullscreen window
+## Workspaces
+Super+1 .. 4 | Go to workspace 1..4
+Super+Shift+1 .. 4 | Move column to workspace 1..4
+## System
+Print | Screenshot
+Super+Shift+W | Random wallpaper (accent follows)
+Super+Shift+A | Re-sync accent color
+Super+Slash | This shortcut list
+Super+Shift+Slash | Niri built-in hotkey overlay
+Super+Shift+E | Quit Niri
+Volume / Brightness keys | Adjust volume and brightness

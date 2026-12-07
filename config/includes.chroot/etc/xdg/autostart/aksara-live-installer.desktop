@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Aksara Live Installer
+Exec=aksara-live-installer
+NoDisplay=true
+X-GNOME-Autostart-Delay=3

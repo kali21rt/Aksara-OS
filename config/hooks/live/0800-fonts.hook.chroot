@@ -1,0 +1,14 @@
+#!/bin/sh
+D=/usr/local/share/fonts/nerd-symbols
+mkdir -p "$D"
+cd /tmp || exit 0
+if curl -fsSL -o nf-symbols.tar.xz \
+     https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.tar.xz \
+   && tar -xJf nf-symbols.tar.xz -C "$D"; then
+  echo "Nerd Fonts Symbols installed"
+else
+  echo "WARNING: Nerd Fonts Symbols not downloaded; Font Awesome will be used for icons" >&2
+fi
+rm -f /tmp/nf-symbols.tar.xz
+fc-cache -f >/dev/null 2>&1 || true
+exit 0

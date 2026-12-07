@@ -1,0 +1,17 @@
+#!/bin/sh
+# fastfetch is not in the Daedalus repository: install the official .deb. No terminal autorun.
+cd /tmp || exit 0
+ok=0
+for i in 1 2 3; do
+  if curl -fsSL -o fastfetch.deb https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fastfetch-linux-amd64.deb; then
+    ok=1; break
+  fi
+  sleep 5
+done
+if [ "$ok" = 1 ]; then
+  apt-get install -y ./fastfetch.deb || echo "WARNING: fastfetch install failed" >&2
+else
+  echo "WARNING: could not download fastfetch" >&2
+fi
+rm -f fastfetch.deb
+exit 0

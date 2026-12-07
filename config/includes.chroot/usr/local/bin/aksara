@@ -1,0 +1,160 @@
+#!/bin/sh
+# aksara: system utility for Aksara OS (POSIX sh)
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/aksara"
+
+as_root() {
+  if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
+usage() {
+  cat <<'USAGE'
+Aksara OS utility
+
+Usage: aksara <command> [options]
+
+Commands:
+  info                    Show system summary (fastfetch)
+  update [--all]          Run apt update + upgrade (--all also updates Flatpak apps)
+  install <name>...       Install from apt, or from Flathub when apt has no such package
+  search <term>           Search apt and Flathub
+  remove <name>...        Remove an apt package or a Flatpak app
+  clean [--autoremove]    Clear the package cache (--autoremove also removes unused packages)
+  theme <args>            Manage themes (aksara-theme)
+  wallpaper <args>        Manage wallpapers (aksara-wallpaper)
+  accent <args>           Sync window accent color with the wallpaper (aksara-accent)
+  keys                    Show keyboard shortcuts (also Super+Slash)
+  motd [on|off]           Show, enable or disable the terminal greeting
+  sound [on|off|test|vol N]  Interface sounds
+  pasaran [args]          Show the Javanese weton (aksara-pasaran)
+  translit <text>         Latin to Javanese script (aksara-translit)
+  version                 Show build information
+  help                    Show this help
+USAGE
+}
+
+cmd_info() {
+  if command -v fastfetch >/dev/null 2>&1; then
+    fastfetch "$@"
+  else
+    echo "fastfetch is not installed; basic info:"
+    if [ -r /etc/os-release ]; then . /etc/os-release; fi
+    echo "OS:     ${PRETTY_NAME:-unknown}"
+    echo "Kernel: $(uname -sr)"
+    echo "Arch:   $(uname -m)"
+  fi
+}
+
+cmd_update() {
+  all=0
+  for a in "$@"; do
+    case "$a" in
+      --all) all=1 ;;
+      *) echo "aksara update: unknown option '$a'" >&2; return 2 ;;
+    esac
+  done
+  as_root apt update && as_root apt upgrade -y || return 1
+  if [ "$all" -eq 1 ] && command -v flatpak >/dev/null 2>&1; then
+    flatpak update -y
+  fi
+}
+
+cmd_clean() {
+  autorm=0
+  for a in "$@"; do
+    case "$a" in
+      --autoremove) autorm=1 ;;
+      *) echo "aksara clean: unknown option '$a'" >&2; return 2 ;;
+    esac
+  done
+  as_root apt-get clean
+  as_root apt-get autoclean
+  if [ "$autorm" -eq 1 ]; then
+    as_root apt-get autoremove --purge -y
+    if command -v flatpak >/dev/null 2>&1; then as_root flatpak uninstall --system --unused -y; fi
+  fi
+  echo "Package cache cleaned."
+}
+
+cmd_search() {
+  [ -n "$1" ] || { echo "Usage: aksara search <term>" >&2; return 2; }
+  echo "== apt =="
+  apt-cache search "$1" | head -n 20
+  if command -v flatpak >/dev/null 2>&1; then
+    echo "== Flathub =="
+    flatpak search --columns=application,name,description "$1" 2>/dev/null | head -n 20
+  fi
+}
+
+cmd_install() {
+  [ -n "$1" ] || { echo "Usage: aksara install <name>..." >&2; return 2; }
+  for p in "$@"; do
+    if apt-cache policy "$p" 2>/dev/null | grep -q 'Candidate: [^(]'; then
+      as_root apt install -y "$p" || return 1
+    elif command -v flatpak >/dev/null 2>&1 && flatpak remote-info flathub "$p" >/dev/null 2>&1; then
+      as_root flatpak install --system -y --noninteractive flathub "$p" || return 1
+    else
+      echo "aksara install: '$p' was not found in apt or Flathub (Flathub needs the app id, e.g. org.mozilla.firefox)" >&2
+      return 1
+    fi
+  done
+}
+
+cmd_remove() {
+  [ -n "$1" ] || { echo "Usage: aksara remove <name>..." >&2; return 2; }
+  for p in "$@"; do
+    if dpkg -s "$p" >/dev/null 2>&1; then
+      as_root apt remove -y "$p" || return 1
+    elif command -v flatpak >/dev/null 2>&1 && flatpak info "$p" >/dev/null 2>&1; then
+      as_root flatpak uninstall --system -y "$p" || return 1
+    else
+      echo "aksara remove: '$p' is not installed" >&2
+      return 1
+    fi
+  done
+}
+
+cmd_motd() {
+  case "${1:-show}" in
+    on)   rm -f "$CFG/no-motd"; echo "MOTD enabled" ;;
+    off)  mkdir -p "$CFG"; : > "$CFG/no-motd"; echo "MOTD disabled" ;;
+    show) exec aksara-motd --force ;;
+    *)    echo "Usage: aksara motd [on|off]" >&2; return 2 ;;
+  esac
+}
+
+cmd_sound() {
+  case "${1:-test}" in
+    on)   rm -f "$CFG/no-sound"; echo "Sounds enabled" ;;
+    off)  mkdir -p "$CFG"; : > "$CFG/no-sound"; echo "Sounds disabled" ;;
+    test) exec aksara-sound test ;;
+    vol)
+      case "$2" in ''|*[!0-9]*) echo "Usage: aksara sound vol 0-100" >&2; return 2 ;; esac
+      [ "$2" -le 100 ] || { echo "Usage: aksara sound vol 0-100" >&2; return 2; }
+      mkdir -p "$CFG"; echo "$2" > "$CFG/sound-volume"; echo "Volume: $2" ;;
+    *) echo "Usage: aksara sound [on|off|test|vol N]" >&2; return 2 ;;
+  esac
+}
+
+cmd_version() {
+  if [ -r /etc/aksara-build-id ]; then cat /etc/aksara-build-id; else echo "build id not found"; fi
+}
+
+case "${1:-help}" in
+  info)       shift; cmd_info "$@" ;;
+  update)     shift; cmd_update "$@" ;;
+  clean)      shift; cmd_clean "$@" ;;
+  install)    shift; cmd_install "$@" ;;
+  search)     shift; cmd_search "$@" ;;
+  remove)     shift; cmd_remove "$@" ;;
+  theme)      shift; exec aksara-theme "$@" ;;
+  wallpaper)  shift; exec aksara-wallpaper "$@" ;;
+  accent)     shift; exec aksara-accent "$@" ;;
+  keys)       shift; exec aksara-keys "$@" ;;
+  motd)       shift; cmd_motd "$@" ;;
+  sound)      shift; cmd_sound "$@" ;;
+  pasaran)    shift; exec aksara-pasaran "$@" ;;
+  translit)   shift; exec aksara-translit "$@" ;;
+  version)    cmd_version ;;
+  help|-h|--help) usage ;;
+  *) echo "aksara: unknown command '$1'" >&2; usage >&2; exit 2 ;;
+esac

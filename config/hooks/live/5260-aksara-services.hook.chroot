@@ -1,0 +1,14 @@
+#!/bin/sh
+# Off by default (the packages stay; `rc-update add NAME default` brings one back):
+#   exim4         mail server (local cron mail still works through the sendmail program)
+#   saned         scanner sharing over the network
+#   smartmontools disk health daemon
+for s in exim4 saned smartmontools; do
+  for rl in boot default; do
+    if rc-update show "$rl" 2>/dev/null | grep -q "^ *$s |"; then
+      rc-update del "$s" "$rl" >/dev/null 2>&1 && echo "services: $s off ($rl)"
+    fi
+  done
+done
+echo "services: still on:"
+rc-update show default 2>/dev/null | sed 's/^/services:   /'

@@ -1,0 +1,13 @@
+#!/bin/sh
+cat > /usr/share/applications/aksara-installer.desktop <<'D'
+[Desktop Entry]
+Type=Application
+Name=Install Aksara OS
+GenericName=System Installer (Calamares)
+Comment=Install Aksara OS 0.98 (beta) with the Calamares installer
+Exec=aksara-installer
+Icon=aksara-installer
+Terminal=false
+Categories=System;
+D
+exit 0

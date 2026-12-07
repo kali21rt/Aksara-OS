@@ -1,0 +1,36 @@
+calamares
+# partisi & filesystem
+parted
+gdisk
+dosfstools
+mtools
+e2fsprogs
+btrfs-progs
+xfsprogs
+ntfs-3g
+cryptsetup
+lvm2
+rsync
+squashfs-tools
+# bootloader (BIOS + UEFI)
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+efibootmgr
+os-prober
+initramfs-tools
+# locale, keyboard, zona waktu
+locales
+tzdata
+keyboard-configuration
+console-setup
+# GUI Calamares (Qt5 + slideshow QML) & polkit agent untuk sesi live
+libqt5svg5
+qtwayland5
+qml-module-qtquick2
+qml-module-qtquick-controls2
+qml-module-qtquick-layouts
+qml-module-qtquick-window2
+lxpolkit
+xdg-utils

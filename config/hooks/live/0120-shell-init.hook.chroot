@@ -1,0 +1,19 @@
+#!/bin/sh
+# Terminals stay clean: no fastfetch on start. A short Nusantara greeting replaces it.
+for f in /etc/skel/.bashrc /root/.bashrc; do
+  [ -f "$f" ] || continue
+  sed -i '/fastfetch/d' "$f"
+  if ! grep -q '>>> aksara-motd' "$f"; then
+    cat >> "$f" <<'RC'
+
+# >>> aksara-motd
+# Nusantara greeting (turn off with: aksara motd off)
+if [ -n "$PS1" ] && [ -t 1 ] && [ -z "$AKSARA_MOTD_SHOWN" ] && command -v aksara-motd >/dev/null 2>&1; then
+  export AKSARA_MOTD_SHOWN=1
+  aksara-motd
+fi
+# <<< aksara-motd
+RC
+  fi
+done
+exit 0

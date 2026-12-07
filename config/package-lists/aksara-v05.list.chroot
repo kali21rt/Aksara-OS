@@ -1,0 +1,25 @@
+# Portals (Flatpak GUI apps on Niri)
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+
+# Fonts: UI, monospace, Javanese script, icons
+fontconfig
+fonts-jetbrains-mono
+fonts-firacode
+fonts-noto-core
+fonts-noto-ui-core
+fonts-noto-mono
+fonts-noto-unhinted
+fonts-noto-color-emoji
+fonts-font-awesome
+
+# Audio Server & Utilities
+pipewire
+pipewire-audio
+wireplumber
+pavucontrol
+swaybg
+
+# Locale and helpers
+locales
+xz-utils

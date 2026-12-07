@@ -1,0 +1,3 @@
+#!/bin/sh
+# Wi-Fi and network settings: a terminal UI that can scan and join networks without any tray icon.
+exec aksara-terminal -e nmtui

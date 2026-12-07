@@ -1,0 +1,18 @@
+#!/bin/sh
+# Boot stability: rc_parallel stays off (parallel start is suspected of hanging the live boot on real hardware),
+# and services a live desktop does not need are dropped.
+set -e
+if [ -f /etc/rc.conf ]; then
+	if grep -q '^#\?rc_parallel=' /etc/rc.conf; then
+		sed -i 's/^#\?rc_parallel=.*/rc_parallel="NO"/' /etc/rc.conf
+	else
+		echo 'rc_parallel="NO"' >> /etc/rc.conf
+	fi
+fi
+for s in saned; do
+	rm -f /etc/runlevels/*/"$s" 2>/dev/null || true
+	if command -v rc-update >/dev/null 2>&1; then
+		rc-update del "$s" default >/dev/null 2>&1 || true
+	fi
+done
+exit 0

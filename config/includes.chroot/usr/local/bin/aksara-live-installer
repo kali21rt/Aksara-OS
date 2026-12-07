@@ -1,0 +1,27 @@
+#!/bin/sh
+grep -qw 'boot=live' /proc/cmdline || exit 0
+[ "$1" = "--label" ] && { echo "Install Aksara OS"; exit 0; }
+
+RT="${XDG_RUNTIME_DIR:-/tmp}"
+LOG="$RT/aksara-live-installer.log"
+
+exec 9>"$RT/aksara-live-installer.lock"
+flock -n 9 || exit 0
+pgrep -x calamares >/dev/null 2>&1 && exit 0
+
+i=0
+while [ "$i" -lt 30 ]; do
+  { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; } && break
+  sleep 1; i=$((i + 1))
+done
+sleep 3
+
+start=$(date +%s)
+aksara-installer >>"$LOG" 2>&1
+rc=$?
+
+if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - start )) -lt 20 ] && [ -n "$DISPLAY" ]; then
+  echo "== retry dengan QT_QPA_PLATFORM=xcb ==" >>"$LOG"
+  QT_QPA_PLATFORM=xcb aksara-installer >>"$LOG" 2>&1
+fi
+exit 0

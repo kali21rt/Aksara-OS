@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""aksara-translit: transliterate Latin text to Javanese script (Aksara Jawa / Carakan)."""
+import argparse
+import re
+import sys
+
+CONS = {
+    "h": "\ua9b2", "n": "\ua9a4", "c": "\ua995", "r": "\ua9ab", "k": "\ua98f",
+    "d": "\ua9a2", "t": "\ua9a0", "s": "\ua9b1", "w": "\ua9ae", "l": "\ua9ad",
+    "p": "\ua9a5", "dh": "\ua99d", "j": "\ua997", "y": "\ua9aa", "ny": "\ua99a",
+    "m": "\ua9a9", "g": "\ua992", "b": "\ua9a7", "th": "\ua99b", "ng": "\ua994",
+}
+NUKTA = "\ua9b3"  # cecak telu (rekan letters)
+REKAN = {
+    "f": CONS["p"] + NUKTA, "v": CONS["p"] + NUKTA,
+    "z": CONS["j"] + NUKTA, "kh": CONS["k"] + NUKTA,
+}
+SIGN = {"a": "", "i": "\ua9b6", "u": "\ua9b8", "E": "\ua9ba", "e": "\ua9bc", "o": "\ua9ba\ua9b4"}
+INDEP = {"a": "\ua984", "i": "\ua986", "u": "\ua988", "E": "\ua98c", "e": "\ua984\ua9bc", "o": "\ua98e"}
+PENGKAL, CAKRA, KERET = "\ua9be", "\ua9bf", "\ua9bd"
+CECAK, LAYAR, WIGNYAN, PANGKON = "\ua981", "\ua982", "\ua983", "\ua9c0"
+VOWELS = {"a": "a", "i": "i", "u": "u", "o": "o", "é": "E", "è": "E", "ê": "e"}
+DIGRAPHS = ("ng", "ny", "th", "dh", "kh")
+PUNCT = {",": "\ua9c8", ".": "\ua9c9"}
+WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]+")
+CARAKAN = ["h", "n", "c", "r", "k", "d", "t", "s", "w", "l",
+           "p", "dh", "j", "y", "ny", "m", "g", "b", "th", "ng"]
+
+
+def tokenize(word, e_mode):
+    toks, w, i = [], word.lower(), 0
+    while i < len(w):
+        ch = w[i]
+        if w[i:i + 2] in DIGRAPHS:
+            toks.append(("C", w[i:i + 2]))
+            i += 2
+            continue
+        if ch == "e":
+            toks.append(("V", "E" if e_mode == "taling" else "e"))
+        elif ch in VOWELS:
+            toks.append(("V", VOWELS[ch]))
+        elif ch == "x":
+            toks += [("C", "k"), ("C", "s")]
+        elif ch == "q":
+            toks.append(("C", "k"))
+        elif ch in CONS or ch in REKAN:
+            toks.append(("C", ch))
+        else:
+            toks.append(("O", ch))
+        i += 1
+    return toks
+
+
+def base(c):
+    return REKAN.get(c) or CONS[c]
+
+
+def render_word(toks):
+    out, i, n = [], 0, len(toks)
+    while i < n:
+        kind, val = toks[i]
+        if kind == "V":
+            out.append(INDEP[val])
+            i += 1
+            continue
+        if kind == "O":
+            out.append(val)
+            i += 1
+            continue
+        nxt = toks[i + 1] if i + 1 < n else None
+        # consonant + vowel -> one syllable
+        if nxt and nxt[0] == "V":
+            out.append(base(val) + SIGN[nxt[1]])
+            i += 2
+            continue
+        # consonant + y/r + vowel -> pengkal / cakra / keret
+        if (nxt and nxt[0] == "C" and nxt[1] in ("y", "r")
+                and i + 2 < n and toks[i + 2][0] == "V"):
+            v = toks[i + 2][1]
+            if nxt[1] == "y":
+                out.append(base(val) + PENGKAL + SIGN[v])
+            elif v == "e":
+                out.append(base(val) + KERET)
+            else:
+                out.append(base(val) + CAKRA + SIGN[v])
+            i += 3
+            continue
+        # final marks, otherwise a dead consonant (pangkon also forms pasangan)
+        if out and val == "ng":
+            out.append(CECAK)
+        elif out and val == "r":
+            out.append(LAYAR)
+        elif out and val == "h":
+            out.append(WIGNYAN)
+        else:
+            out.append(base(val) + PANGKON)
+        i += 1
+    return "".join(out)
+
+
+def punct(s):
+    res = []
+    for ch in s:
+        if "0" <= ch <= "9":
+            res.append(chr(0xA9D0 + int(ch)))
+        else:
+            res.append(PUNCT.get(ch, ch))
+    return "".join(res)
+
+
+def translit(text, e_mode="pepet", continuous=False):
+    parts, pos = [], 0
+    for m in WORD.finditer(text):
+        parts.append(punct(text[pos:m.start()]))
+        parts.append(render_word(tokenize(m.group(), e_mode)))
+        pos = m.end()
+    parts.append(punct(text[pos:]))
+    res = "".join(parts)
+    return res.replace(" ", "") if continuous else res
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        prog="aksara-translit",
+        description="Transliterate Latin text to Javanese script (Aksara Jawa, Carakan).",
+        epilog=("Conventions: 'e' = pepet; 'é' and 'è' = taling. Use --e-mode taling to read a plain 'e' "
+                "as taling (Indonesian style). Digraphs: ng ny th dh kh. Murda and pasangan rules are "
+                "simplified; a Javanese font (Noto Sans Javanese) is required to display the result."))
+    ap.add_argument("text", nargs="*", help="Latin text (reads stdin when omitted)")
+    ap.add_argument("-e", "--e-mode", choices=["pepet", "taling"], default="pepet",
+                    help="how a plain 'e' is read (default: pepet)")
+    ap.add_argument("-c", "--continuous", action="store_true",
+                    help="drop spaces (traditional scriptio continua)")
+    ap.add_argument("--carakan", action="store_true", help="print the 20 basic letters")
+    ap.add_argument("--demo", action="store_true", help="show a few examples")
+    a = ap.parse_args()
+
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+
+    if a.carakan:
+        for i in range(0, 20, 5):
+            print("   ".join("%s %sa" % (CONS[c], c) for c in CARAKAN[i:i + 5]))
+        return
+    if a.demo:
+        for w in ("aksara jawa", "sugeng enjing", "matur nuwun", "kraton", "nusantara"):
+            print("%-16s %s" % (w, translit(w)))
+        return
+    if a.text:
+        text = " ".join(a.text)
+    elif not sys.stdin.isatty():
+        text = sys.stdin.read()
+    else:
+        ap.print_help()
+        return
+    print(translit(text.rstrip("\n"), a.e_mode, a.continuous))
+
+
+if __name__ == "__main__":
+    main()

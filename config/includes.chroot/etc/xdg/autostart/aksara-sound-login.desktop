@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Aksara Login Sound
+Exec=aksara-sound login
+OnlyShowIn=XFCE;
+NoDisplay=true

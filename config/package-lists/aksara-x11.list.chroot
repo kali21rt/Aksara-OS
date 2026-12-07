@@ -1,0 +1,3 @@
+# Aksara OS: X11 apps on niri (niri starts xwayland-satellite on demand)
+xwayland
+libxcb-cursor0

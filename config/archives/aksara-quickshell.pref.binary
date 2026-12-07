@@ -1,0 +1,8 @@
+# /etc/apt/preferences.d/aksara-quickshell
+# Keep Quickshell at the version the Aksara shell was tested with (0.3.x).
+# A newer Quickshell can change its QML types, and the bar would then fall
+# back to Waybar until the shell is updated too. When an Aksara update says
+# a newer Quickshell is tested, change 0.3.* below (or remove this file).
+Package: quickshell
+Pin: version 0.3.*
+Pin-Priority: 1001

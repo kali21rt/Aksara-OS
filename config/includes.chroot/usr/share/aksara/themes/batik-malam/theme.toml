@@ -1,0 +1,45 @@
+spec = 1
+
+[theme]
+name         = "batik-malam"
+display_name = "Batik Malam"
+version      = "0.1.0"
+author       = "Aksara OS"
+license      = "CC-BY-SA-4.0"
+description  = "Emas kencana, oranye, dan cokelat tembaga di atas malam batik yang gelap."
+
+# Warna dipakai lewat token {{palette.nama}} (hex) atau {{palette.nama.rgb}} (R;G;B)
+[palette]
+background = "#17130f"
+surface    = "#241d17"
+foreground = "#ccc1aa"
+primary    = "#b49c62"   # emas
+secondary  = "#a87d5b"   # oranye
+accent     = "#8f684d"   # tembaga
+muted      = "#6b5646"   # cokelat
+gold_dark  = "#c4ac6a"
+urgent     = "#b57262"
+
+# Setiap entri menyalin 'source' (di folder tema) ke 'target' (relatif ~/.config).
+# Berakhiran .tmpl  -> token palette diisi otomatis.
+# gradient = [...]  -> teks diwarnai gradasi atas->bawah dari warna palet.
+[[files]]
+source   = "fastfetch/config.jsonc.tmpl"
+target   = "fastfetch/config.jsonc"
+
+[[files]]
+source   = "fastfetch/logo.txt"
+target   = "fastfetch/aksara-logo.txt"
+gradient = ["primary", "secondary", "muted"]
+
+[[files]]
+source   = "cava/config.conf.tmpl"
+target   = "cava/config"
+
+[[files]]
+source   = "niri/aksara-theme.kdl.tmpl"
+target   = "niri/aksara-theme.kdl"
+
+[[files]]
+source   = "waybar/aksara-theme.css.tmpl"
+target   = "waybar/aksara-theme.css"

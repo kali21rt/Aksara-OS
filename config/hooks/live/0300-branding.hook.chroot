@@ -1,0 +1,10 @@
+rm -f /etc/os-release
+cat > /etc/os-release <<'OSR'
+PRETTY_NAME="Aksara OS"
+NAME="Aksara OS"
+ID=debian
+ID_LIKE="aksara devuan debian"
+VERSION_CODENAME=excalibur
+HOME_URL="https://github.com/kali21rt/Aksara-OS"
+OSR
+echo "Aksara OS \n \l" > /etc/issue

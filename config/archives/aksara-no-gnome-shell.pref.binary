@@ -1,0 +1,5 @@
+# Aksara OS does not ship the GNOME desktop. These came in only as recommendations
+# of other packages (portals); niri provides what the portals need.
+Package: gnome-shell gnome-shell-common gnome-session gnome-session-bin mutter
+Pin: release *
+Pin-Priority: -1

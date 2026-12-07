@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+cat > /etc/calamares/modules/machineid.conf <<'MIDCONF'
+---
+systemd: false
+dbus: false
+symlink: false
+MIDCONF
+F=/usr/local/sbin/aksara-post-install
+if [ -f "$F" ] && ! grep -q 'aksara-machine-id' "$F"; then
+  cat > /tmp/aksara-mid.snippet <<'MIDSNIP'
+# aksara-machine-id: create the machine id (the Calamares machineid step is turned off)
+mkdir -p /var/lib/dbus
+[ -s /etc/machine-id ] || dbus-uuidgen --ensure=/etc/machine-id
+ln -sf /etc/machine-id /var/lib/dbus/machine-id
+MIDSNIP
+  sed -i '1r /tmp/aksara-mid.snippet' "$F"
+  rm -f /tmp/aksara-mid.snippet
+fi

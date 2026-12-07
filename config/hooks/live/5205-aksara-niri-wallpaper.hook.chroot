@@ -1,0 +1,35 @@
+#!/bin/sh
+# A still wallpaper behind the workspaces (the recipe from the niri wiki, "Overview"):
+#  1. place-within-backdrop moves the aksara-wallpaper layer into the backdrop, so it no
+#     longer scrolls with the workspace;
+#  2. a transparent workspace background lets that backdrop show through. Without step 2
+#     the workspaces are painted plain grey and the wallpaper shows only between them.
+# Each step is skipped when pakem already ships it.
+set -e
+F=/etc/skel/.config/niri/config.kdl
+[ -f "$F" ] || { echo "wallpaper-rule: $F missing" >&2; exit 1; }
+if grep -q 'aksara-wallpaper' "$F" && grep -q 'place-within-backdrop' "$F"; then
+  echo "wallpaper-rule: backdrop rule already in the pakem config"
+else
+  cat >> "$F" <<'KDL'
+
+// Aksara OS: the wallpaper stays still behind the workspaces and in the overview
+layer-rule {
+    match namespace="^aksara-wallpaper$"
+    place-within-backdrop true
+}
+KDL
+  echo "wallpaper-rule: backdrop rule added"
+fi
+if grep -q 'background-color "transparent"' "$F"; then
+  echo "wallpaper-rule: transparent workspaces already in the pakem config"
+else
+  perl -0pi -e 's/^layout \{\n/layout {\n    \/\/ Aksara OS: transparent workspaces, the wallpaper in the backdrop shows through\n    background-color "transparent"\n/m' "$F"
+  grep -q 'background-color "transparent"' "$F" || { echo "wallpaper-rule: no layout block to make transparent" >&2; exit 1; }
+  echo "wallpaper-rule: transparent workspaces added"
+fi
+if [ -x /usr/local/bin/niri ]; then
+  T=$(mktemp -d); cp -a /etc/skel/.config/niri "$T/"
+  /usr/local/bin/niri validate -c "$T/niri/config.kdl" || { echo "wallpaper-rule: niri rejects the config" >&2; exit 1; }
+  rm -rf "$T"
+fi

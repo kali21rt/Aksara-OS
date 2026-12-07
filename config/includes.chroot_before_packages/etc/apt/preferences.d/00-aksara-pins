@@ -1,0 +1,11 @@
+Package: systemd-sysv
+Pin: release *
+Pin-Priority: -1
+
+Package: libpam-systemd
+Pin: release *
+Pin-Priority: -1
+
+Package: calamares-settings-debian
+Pin: release *
+Pin-Priority: -1

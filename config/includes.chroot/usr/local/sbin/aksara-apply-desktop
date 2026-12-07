@@ -1,0 +1,62 @@
+#!/bin/sh
+# Called by the Calamares 'aksaradesktop' job inside the installed system.
+# usage: aksara-apply-desktop <niri|i3|xfce|cinnamon>
+choice="${1:-niri}"
+case "$choice" in
+  niri|i3|xfce|cinnamon) ;;
+  *) echo "unknown desktop '$choice', using niri" >&2; choice=niri ;;
+esac
+exec >>/var/log/aksara-desktop.log 2>&1
+echo "== apply desktop: $choice ($(date)) =="
+export DEBIAN_FRONTEND=noninteractive
+
+NIRI_PKGS="waybar fuzzel swaylock swaybg mako-notifier wofi foot"
+I3_PKGS="i3 i3-wm i3status i3lock rofi feh arandr dunst"
+XFCE_PKGS="xfce4 xfce4-goodies xfce4-session xfce4-panel xfce4-settings xfwm4 xfdesktop4 xfce4-terminal"
+CINNAMON_PKGS="cinnamon cinnamon-session cinnamon-control-center cinnamon-screensaver muffin nemo gnome-terminal"
+
+only_installed() {
+  for p in "$@"; do
+    if dpkg -s "$p" >/dev/null 2>&1; then printf '%s ' "$p"; fi
+  done
+}
+
+purge_set() {
+  list=$(only_installed "$@")
+  [ -n "$list" ] || return 0
+  # shellcheck disable=SC2086
+  apt-get purge -y $list || echo "warning: purge failed: $list"
+}
+
+if [ "$choice" != niri ]; then
+  # shellcheck disable=SC2086
+  purge_set $NIRI_PKGS
+  rm -f /usr/local/bin/niri /usr/local/bin/aksara-niri-session \
+        /usr/share/wayland-sessions/niri.desktop /usr/share/xdg-desktop-portal/niri-portals.conf
+fi
+if [ "$choice" != i3 ]; then
+  # shellcheck disable=SC2086
+  purge_set $I3_PKGS
+fi
+if [ "$choice" != xfce ]; then
+  # shellcheck disable=SC2086
+  purge_set $XFCE_PKGS
+fi
+if [ "$choice" != cinnamon ]; then
+  # shellcheck disable=SC2086
+  purge_set $CINNAMON_PKGS
+fi
+
+# default session; the main lightdm.conf wins over conf.d, so drop competing keys there
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-aksara-default-session.conf <<LDMCONF
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+user-session=$choice
+LDMCONF
+rm -f /etc/lightdm/lightdm.conf.d/99-aksara-default-session.conf
+if [ -f /etc/lightdm/lightdm.conf ]; then
+  sed -i '/^user-session=/d;/^autologin-session=/d' /etc/lightdm/lightdm.conf
+fi
+echo "== done =="
+exit 0

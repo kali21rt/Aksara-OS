@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pasang Aksara OS
+Comment=Jalankan Calamares Installer Otomatis
+Exec=aksara-installer
+Icon=aksara-installer
+Terminal=false
+Categories=System;
+X-GNOME-Autostart-enabled=true

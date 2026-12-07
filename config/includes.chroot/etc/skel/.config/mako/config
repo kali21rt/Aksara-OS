@@ -1,0 +1,10 @@
+font=JetBrains Mono 11
+background-color=#17130fee
+text-color=#d8ccb4
+border-color=#b49c62
+border-size=2
+border-radius=8
+padding=12
+margin=12
+default-timeout=6000
+on-notify=exec aksara-sound notify

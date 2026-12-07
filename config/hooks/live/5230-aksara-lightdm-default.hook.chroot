@@ -1,0 +1,10 @@
+#!/bin/sh
+# LightDM must stay the login manager, whatever other packages recommend.
+set -e
+[ -x /usr/sbin/lightdm ] || { echo "dm: lightdm is not installed" >&2; exit 1; }
+echo /usr/sbin/lightdm > /etc/X11/default-display-manager
+for d in gdm3 sddm lxdm slim xdm nodm; do
+  rc-update del "$d" default >/dev/null 2>&1 || true
+done
+rc-update add lightdm default >/dev/null 2>&1 || update-rc.d lightdm defaults >/dev/null 2>&1 || true
+echo "dm: lightdm is the login manager"

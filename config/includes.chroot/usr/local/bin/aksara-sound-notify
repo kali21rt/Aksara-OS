@@ -1,0 +1,3 @@
+#!/bin/sh
+# Wrapper for notification daemons that pass arguments to hook scripts (dunst)
+exec aksara-sound notify

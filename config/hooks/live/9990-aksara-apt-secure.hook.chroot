@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+dpkg-query -W -f='${Status}' devuan-keyring 2>/dev/null | grep -q 'install ok' \
+  || { echo "apt-secure: devuan-keyring is not installed" >&2; exit 1; }
+cat > /etc/apt/apt.conf.d/99zz-aksara-secure <<'APT'
+// Aksara OS: apt always checks package signatures.
+APT::Get::AllowUnauthenticated "false";
+Acquire::AllowInsecureRepositories "false";
+Acquire::AllowDowngradeToInsecureRepositories "false";
+APT
+echo "apt-secure: signature checks forced on"

@@ -1,0 +1,14 @@
+#!/bin/sh
+if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  echo "ERROR: plymouth is not installed" >&2
+  exit 0
+fi
+plymouth-set-default-theme aksara-kayon || echo "WARNING: could not set the Plymouth theme" >&2
+mkdir -p /etc/plymouth
+grep -q '^Theme=aksara-kayon' /etc/plymouth/plymouthd.conf 2>/dev/null || cat > /etc/plymouth/plymouthd.conf <<'PCONF'
+[Daemon]
+Theme=aksara-kayon
+ShowDelay=0
+PCONF
+update-initramfs -u -k all || echo "WARNING: initramfs update failed" >&2
+exit 0

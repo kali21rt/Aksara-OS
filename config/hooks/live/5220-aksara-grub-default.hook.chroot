@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+T=/boot/grub/themes/aksara/theme.txt
+[ -f "$T" ] || { echo "grub: $T missing" >&2; exit 1; }
+if grep -q '^GRUB_THEME=' /etc/default/grub; then
+  sed -i "s|^GRUB_THEME=.*|GRUB_THEME=$T|" /etc/default/grub
+else
+  echo "GRUB_THEME=$T" >> /etc/default/grub
+fi
+grep -q "^GRUB_THEME=$T" /etc/default/grub || { echo "grub: GRUB_THEME not set" >&2; exit 1; }
+echo "grub: installed systems use the Aksara theme"

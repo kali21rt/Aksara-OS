@@ -1,0 +1,36 @@
+#!/bin/sh
+SK=/etc/skel/.config
+mkdir -p "$SK/niri" "$SK/waybar"
+
+if command -v aksara-theme >/dev/null 2>&1 \
+   && aksara-theme apply batik-malam --config-dir "$SK" --no-reload --no-backup; then
+  echo "tema batik-malam diterapkan ke /etc/skel"
+else
+  echo "WARNING: aksara-theme/batik-malam tidak tersedia atau gagal; memakai file tema fallback"
+fi
+
+[ -f "$SK/niri/aksara-theme.kdl" ] || cat > "$SK/niri/aksara-theme.kdl" <<'FALLBACKKDL'
+layout {
+    focus-ring { off; }
+    border {
+        on
+        width 3
+        active-color   "#d6be50"
+        inactive-color "#823a12"
+        urgent-color   "#e0533a"
+    }
+}
+FALLBACKKDL
+
+[ -f "$SK/waybar/aksara-theme.css" ] || cat > "$SK/waybar/aksara-theme.css" <<'FALLBACKCSS'
+@define-color aksara_bg        #1a0f08;
+@define-color aksara_surface   #2b1a0e;
+@define-color aksara_fg        #f1e3c0;
+@define-color aksara_primary   #d6be50;
+@define-color aksara_secondary #d6761e;
+@define-color aksara_accent    #b05418;
+@define-color aksara_muted     #823a12;
+@define-color aksara_urgent    #e0533a;
+FALLBACKCSS
+
+exit 0

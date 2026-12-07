@@ -1,0 +1,81 @@
+# Aksara OS GRUB theme: floating menu, Kayon palette
+desktop-image: "background.png"
+desktop-color: "#17130f"
+title-text: ""
+message-font: "@FONT16@"
+message-color: "#d8ccb4"
+message-bg-color: "#241d17"
+terminal-font: "@FONT16@"
+
++ label {
+    left = 0
+    top = 28%
+    width = 100%
+    align = "center"
+    text = "Aksara OS"
+    font = "@FONT24@"
+    color = "#b49c62"
+}
+
++ label {
+    left = 0
+    top = 34%
+    width = 100%
+    align = "center"
+    text = "0.98 (beta)"
+    font = "@FONT16@"
+    color = "#a8744a"
+}
+
++ boot_menu {
+    left = 50%-190
+    top = 41%
+    width = 380
+    height = 150
+    item_font = "@FONT16@"
+    item_color = "#7f6c52"
+    selected_item_font = "@FONT16@"
+    selected_item_color = "#d8ccb4"
+    item_height = 32
+    item_padding = 10
+    item_spacing = 6
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 50%-200
+    top = 82%
+    width = 400
+    height = 6
+    show_text = false
+    bg_color = "#241d17"
+    fg_color = "#b49c62"
+    border_color = "#241d17"
+    text_color = "#17130f"
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 86%
+    width = 100%
+    align = "center"
+    text = "Booting in %d seconds"
+    font = "@FONT16@"
+    color = "#a8744a"
+}
+
++ label {
+    left = 0
+    top = 93%
+    width = 100%
+    align = "center"
+    text = "Arrow keys: select    Enter: boot    E: edit    C: command line"
+    font = "@FONT16@"
+    color = "#7f6c52"
+}

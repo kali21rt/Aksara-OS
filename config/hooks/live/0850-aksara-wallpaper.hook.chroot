@@ -1,0 +1,38 @@
+#!/bin/sh
+# Remove the stock Devuan/Debian wallpapers and make the Aksara wallpaper the only default.
+# Only image files are deleted; no package is removed, so no dependency can break.
+set -e
+A=/usr/share/backgrounds/aksara
+DEF="$(ls "$A"/default.* 2>/dev/null | head -n 1 || true)"
+if [ -z "$DEF" ]; then
+	echo "aksara wallpaper missing: leaving the stock wallpapers alone" >&2
+	exit 0
+fi
+
+# 1. stock wallpaper folders
+for d in /usr/share/backgrounds /usr/share/images/desktop-base; do
+	[ -d "$d" ] || continue
+	find "$d" -mindepth 1 \( -type f -o -type l \) \
+		\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.svg' -o -iname '*.webp' \) \
+		! -path "$A/*" -delete 2>/dev/null || true
+done
+
+# 2. anything that asks for the distribution default wallpaper gets the Aksara one
+if [ -d /usr/share/images/desktop-base ]; then
+	ln -sf "$DEF" /usr/share/images/desktop-base/default
+fi
+
+# 3. Cinnamon (and GNOME-style) defaults
+if [ -d /usr/share/glib-2.0/schemas ]; then
+	cat > /usr/share/glib-2.0/schemas/zz-aksara-wallpaper.gschema.override <<EOF_GS
+[org.cinnamon.desktop.background]
+picture-uri='file://$DEF'
+picture-options='zoom'
+
+[org.gnome.desktop.background]
+picture-uri='file://$DEF'
+picture-options='zoom'
+EOF_GS
+	glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || true
+fi
+exit 0

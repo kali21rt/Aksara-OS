@@ -1,0 +1,16 @@
+#!/bin/sh
+# Validate the Niri skeleton config; if 'include' is unsupported, inline the included files.
+D=/etc/skel/.config/niri
+NIRI="$(command -v niri || true)"
+[ -n "$NIRI" ] || NIRI=/usr/local/bin/niri
+[ -x "$NIRI" ] || { echo "info: niri not installed, validation skipped"; exit 0; }
+if ! "$NIRI" validate -c "$D/config.kdl" >/dev/null 2>&1; then
+  echo "WARNING: niri rejected the config; inlining includes"
+  for inc in aksara-theme aksara-accent; do
+    if [ -f "$D/$inc.kdl" ]; then
+      sed -i -e "/^include \"$inc.kdl\"/{r $D/$inc.kdl" -e "d}" "$D/config.kdl"
+    fi
+  done
+  "$NIRI" validate -c "$D/config.kdl" 2>&1 || echo "WARNING: niri config still invalid, check manually"
+fi
+exit 0

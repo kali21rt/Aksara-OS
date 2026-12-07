@@ -1,0 +1,50 @@
+#!/bin/sh
+# aksara-sound: soft gamelan-style interface sounds
+# usage: aksara-sound <login|logout|notify|switch|test>
+DIR="${AKSARA_SOUND_DIR:-/usr/share/sounds/aksara}"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/aksara"
+[ -f "$CFG/no-sound" ] && exit 0
+name="${1:-notify}"
+if [ "$name" = test ]; then
+  for n in login notify switch logout; do "$0" "$n"; sleep 3; done
+  exit 0
+fi
+file="$DIR/$name.wav"
+[ -f "$file" ] || { echo "aksara-sound: no such sound '$name'" >&2; exit 1; }
+
+vol=70
+[ -f "$CFG/sound-volume" ] && vol=$(cat "$CFG/sound-volume")
+case "$vol" in ''|*[!0-9]*) vol=70 ;; esac
+[ "$vol" -gt 100 ] && vol=100
+
+if [ "$name" = switch ]; then
+  stamp="${XDG_RUNTIME_DIR:-/tmp}/aksara-sound-switch"
+  now=$(date +%s%N 2>/dev/null || echo 0)
+  last=$(cat "$stamp" 2>/dev/null || echo 0)
+  [ $((now - last)) -lt 250000000 ] && exit 0
+  echo "$now" > "$stamp"
+fi
+
+play_once() {
+  if command -v pw-play >/dev/null 2>&1; then
+    pw-play --volume "$(awk "BEGIN { printf \"%.2f\", $vol / 100 }")" "$file"
+  elif command -v paplay >/dev/null 2>&1; then
+    paplay --volume "$((vol * 655))" "$file"
+  elif command -v aplay >/dev/null 2>&1; then
+    aplay -q "$file"
+  else
+    return 1
+  fi
+}
+
+(
+  tries=1
+  [ "$name" = login ] && tries=8          # the audio server may still be starting
+  i=0
+  while [ "$i" -lt "$tries" ]; do
+    play_once >/dev/null 2>&1 && exit 0
+    i=$((i + 1))
+    sleep 1
+  done
+) &
+exit 0

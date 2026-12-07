@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""aksara-pasaran: Javanese weton calculator (day + pasaran)."""
+import argparse
+import json
+import sys
+from datetime import date, datetime, timedelta
+
+PASARAN = ["Legi", "Pahing", "Pon", "Wage", "Kliwon"]
+N_PASARAN = {"Legi": 5, "Pahing": 9, "Pon": 7, "Wage": 4, "Kliwon": 8}
+HARI = ["Senen", "Selasa", "Rebo", "Kemis", "Jemuwah", "Setu", "Ngahad"]  # Monday..Sunday
+N_HARI = [4, 3, 7, 8, 6, 9, 5]
+EPOCH = date(1970, 1, 1)  # a Kemis Wage
+
+
+def weton(d):
+    wd = d.weekday()
+    pas = PASARAN[(3 + (d - EPOCH).days) % 5]
+    return HARI[wd], pas, N_HARI[wd], N_PASARAN[pas]
+
+
+def parse_date(s):
+    if s in ("", "today"):
+        return date.today()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            pass
+    raise SystemExit("aksara-pasaran: cannot parse date '%s' (use YYYY-MM-DD)" % s)
+
+
+def line(d):
+    hari, pas, nh, np_ = weton(d)
+    return "%s  %s %s  (neptu %d + %d = %d)" % (d.isoformat(), hari, pas, nh, np_, nh + np_)
+
+
+def selftest():
+    assert weton(date(1945, 8, 17))[:2] == ("Jemuwah", "Legi"), "17 Aug 1945 must be Jemuwah Legi"
+    assert weton(date(1970, 1, 1))[:2] == ("Kemis", "Wage"), "1 Jan 1970 must be Kemis Wage"
+    print("selftest OK")
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        prog="aksara-pasaran",
+        description="Show the Javanese weton (day + pasaran: Legi, Pahing, Pon, Wage, Kliwon).")
+    ap.add_argument("date", nargs="?", default="today", help="YYYY-MM-DD (default: today)")
+    ap.add_argument("-n", "--days", type=int, default=1, help="list N consecutive days")
+    ap.add_argument("--short", action="store_true", help="print only 'Hari Pasaran'")
+    ap.add_argument("--waybar", action="store_true", help="JSON output for a Waybar custom module")
+    ap.add_argument("--selftest", action="store_true", help="verify against known dates")
+    a = ap.parse_args()
+
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+
+    if a.selftest:
+        selftest()
+        return
+    d = parse_date(a.date)
+    if a.waybar:
+        hari, pas, nh, np_ = weton(d)
+        tip = "Weton: %s %s\nNeptu: %d + %d = %d\nDate: %s" % (hari, pas, nh, np_, nh + np_, d.isoformat())
+        print(json.dumps({"text": "%s %s" % (hari, pas), "tooltip": tip, "class": "pasaran"},
+                         ensure_ascii=False))
+        return
+    for k in range(max(a.days, 1)):
+        day = d + timedelta(days=k)
+        if a.short:
+            print("%s %s" % weton(day)[:2])
+        else:
+            print(line(day))
+
+
+if __name__ == "__main__":
+    main()

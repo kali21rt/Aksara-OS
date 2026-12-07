@@ -1,0 +1,21 @@
+## Apps
+Super+Return | Open terminal
+Super+D | Application launcher (rofi)
+Super+E | File manager (Thunar)
+Super+B | Web browser (Firefox)
+Super+Alt+L | Lock the screen
+## Windows
+Super+Q | Close window
+Super+F | Toggle fullscreen
+Super+Arrow keys | Focus window
+Super+Shift+Arrow keys | Move window
+Super+Mouse drag | Move floating window
+## Workspaces
+Super+1 .. 4 | Go to workspace 1..4
+Super+Shift+1 .. 4 | Move window to workspace 1..4
+## System
+Super+Shift+A | Re-sync accent color
+Super+Slash | This shortcut list
+Super+Shift+C | Reload i3 configuration
+Super+Shift+R | Restart i3
+Super+Shift+E | Exit i3

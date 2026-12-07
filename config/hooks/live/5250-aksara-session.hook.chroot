@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+command -v dbus-run-session >/dev/null || { echo "session: dbus-run-session missing (package dbus-bin)" >&2; exit 1; }
+command -v dbus-daemon >/dev/null || { echo "session: dbus-daemon missing" >&2; exit 1; }
+command -v dbus-send >/dev/null || { echo "session: dbus-send missing (package dbus-bin)" >&2; exit 1; }
+command -v timeout >/dev/null || { echo "session: timeout missing (coreutils)" >&2; exit 1; }
+# live-config only touches the time zone when a timezone= boot parameter is given, so the
+# image's own setting is what the live session shows. Calamares sets it on install.
+ln -sf /usr/share/zoneinfo/Asia/Jakarta /etc/localtime
+echo "Asia/Jakarta" > /etc/timezone
+echo "session: dbus-run-session ok, time zone $(cat /etc/timezone)"

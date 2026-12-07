@@ -1,0 +1,34 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "~/.config/fastfetch/aksara-logo.txt",
+    "width": 25,
+    "height": 22,
+    "padding": { "top": 0, "left": 1, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "{{palette.primary}}",
+      "title": "{{palette.secondary}}",
+      "separator": "{{palette.muted}}"
+    }
+  },
+  "modules": [
+    "break", "break", "break", "break",
+    "title",
+    "break",
+    { "type": "os",       "key": "os      ", "keyColor": "{{palette.primary}}" },
+    { "type": "kernel",   "key": "kernel  ", "keyColor": "{{palette.primary}}" },
+    { "type": "uptime",   "key": "uptime  ", "keyColor": "{{palette.gold_dark}}" },
+    { "type": "shell",    "key": "shell   ", "keyColor": "{{palette.gold_dark}}" },
+    { "type": "wm",       "key": "wm      ", "keyColor": "{{palette.secondary}}" },
+    { "type": "terminal", "key": "term    ", "keyColor": "{{palette.secondary}}" },
+    { "type": "cpu",      "key": "cpu     ", "keyColor": "{{palette.accent}}" },
+    { "type": "memory",   "key": "memory  ", "keyColor": "{{palette.accent}}" },
+    { "type": "disk",     "key": "disk    ", "keyColor": "{{palette.muted}}", "folders": "/" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
+}

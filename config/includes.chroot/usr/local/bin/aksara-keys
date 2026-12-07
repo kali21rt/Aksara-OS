@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# Aksara OS: shell guide first (fits small screens, scrolls) when the Niri shell runs;
+# the viewer below stays for other sessions and when the shell is not running.
+import os as _aks_os, subprocess as _aks_sp, sys as _aks_sys
+if _aks_os.environ.get("NIRI_SOCKET"):
+    try:
+        if _aks_sp.run(["quickshell", "-c", "aksara", "ipc", "call", "shortcuts", "toggle"],
+                       stdout=_aks_sp.DEVNULL, stderr=_aks_sp.DEVNULL, timeout=3).returncode == 0:
+            _aks_sys.exit(0)
+    except (OSError, _aks_sp.SubprocessError):
+        pass
+"""aksara-keys: instant keyboard shortcut viewer for Niri, i3, XFCE and Cinnamon (Super+Slash)."""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+
+DIR = os.environ.get("AKSARA_SHORTCUTS_DIR", "/usr/share/aksara/shortcuts")
+
+
+def running(name):
+    try:
+        return subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0
+    except OSError:
+        return False
+
+
+def detect():
+    desk = (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
+    for name in ("niri", "i3", "xfce", "cinnamon"):
+        if name in desk:
+            return name
+    if running("niri"):
+        return "niri"
+    if running("i3"):
+        return "i3"
+    if running("cinnamon-session"):
+        return "cinnamon"
+    if running("xfce4-session"):
+        return "xfce"
+    return "niri"
+
+
+def load(session):
+    rows = []
+    with open(os.path.join(DIR, session + ".tsv"), encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line.strip():
+                continue
+            if line.startswith("## "):
+                rows.append(("H", line[3:], ""))
+            else:
+                key, _, desc = line.partition(" | ")
+                rows.append(("K", key.strip(), desc.strip()))
+    return rows
+
+
+def plain(rows):
+    out = []
+    for kind, a, b in rows:
+        out.append("\u2500\u2500 %s \u2500\u2500" % a if kind == "H" else "%-28s %s" % (a, b))
+    return out
+
+
+def colored(rows):
+    out = []
+    for kind, a, b in rows:
+        if kind == "H":
+            out.append("\n\x1b[38;2;214;118;34m\u2500\u2500 %s \u2500\u2500\x1b[0m" % a)
+        else:
+            out.append("\x1b[38;2;214;190;80m%-28s\x1b[0m %s" % (a, b))
+    return out
+
+
+def gui(lines):
+    text = "\n".join(lines) + "\n"
+    wayland = bool(os.environ.get("WAYLAND_DISPLAY"))
+    cmds = []
+    if wayland:
+        cmds += [["fuzzel", "--dmenu", "--prompt", "Shortcuts  ", "--width", "64", "--lines", "20"],
+                 ["wofi", "--dmenu", "--prompt", "Shortcuts"]]
+    cmds += [["rofi", "-dmenu", "-i", "-p", "Shortcuts"]]
+    for cmd in cmds:
+        if shutil.which(cmd[0]):
+            subprocess.run(cmd, input=text, text=True, stdout=subprocess.DEVNULL, check=False)
+            return True
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="aksara-keys", description=__doc__)
+    ap.add_argument("--session", choices=["niri", "i3", "xfce", "cinnamon"], help="force a session (default: detect)")
+    ap.add_argument("--tty", action="store_true", help="print to the terminal instead of a popup")
+    a = ap.parse_args()
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+    rows = load(a.session or detect())
+    if a.tty:
+        print("\n".join(colored(rows) if sys.stdout.isatty() else plain(rows)))
+        return
+    if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        print("\n".join(colored(rows)))
+        return
+    if not gui(plain(rows)):
+        subprocess.Popen(["aksara-terminal", "-e", "sh", "-c", "aksara-keys --tty | less -R"])
+
+
+if __name__ == "__main__":
+    main()

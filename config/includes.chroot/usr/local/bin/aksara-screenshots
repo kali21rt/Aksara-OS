@@ -1,0 +1,39 @@
+#!/bin/sh
+# aksara-screenshots: screenshots of the desktop and its panels, one file each.
+# usage: aksara-screenshots [folder]        (default: ~/Pictures/aksara-screenshots)
+OUT="${1:-$HOME/Pictures/aksara-screenshots}"
+SHOTDIR="$HOME/Pictures/Screenshots"          # niri's screenshot-path in pakem
+[ -n "${NIRI_SOCKET:-}" ] || { echo "Run this inside the Niri session."; exit 1; }
+mkdir -p "$OUT" "$SHOTDIR"
+qs() { quickshell -c aksara ipc call "$@" >/dev/null 2>&1; }
+n=0
+shot() {
+    sleep 1.8                                 # let the panel finish its animation
+    n=$((n + 1))
+    before=$(ls -1t "$SHOTDIR"/*.png 2>/dev/null | head -n 1)
+    niri msg action screenshot-screen >/dev/null 2>&1 || { echo "  screenshot failed: $1"; return; }
+    sleep 1
+    f=$(ls -1t "$SHOTDIR"/*.png 2>/dev/null | head -n 1)
+    if [ -n "$f" ] && [ "$f" != "$before" ]; then
+        name=$(printf '%02d-%s.png' "$n" "$1")
+        mv "$f" "$OUT/$name" && echo "  $OUT/$name"
+    else
+        echo "  no new picture for: $1"
+    fi
+}
+echo "Screenshots start in 5 seconds. Do not touch the mouse or keyboard."
+sleep 5
+shot desktop
+for p in launcher quick calendar picker edit shortcuts power overview; do
+    qs panel toggle "$p"
+    shot "$p"
+    qs panel toggle "$p"
+    sleep 1
+done
+if command -v aksara-settings >/dev/null; then
+    aksara-settings >/dev/null 2>&1 &
+    sleep 2
+    shot settings
+    niri msg action close-window >/dev/null 2>&1
+fi
+echo "Done: $n pictures in $OUT"

@@ -1,0 +1,9 @@
+# Aksara OS: firmware and tools for common laptops (tested on ThinkPad L14 G2)
+# Intel 11th gen+ audio (Sound Open Firmware) and the ALSA profiles that go with it
+firmware-sof-signed
+alsa-ucm-conf
+alsa-utils
+# Intel Wi-Fi and Bluetooth (AX200/AX201/AX210 ...)
+firmware-iwlwifi
+# Realtek Ethernet, Wi-Fi and Bluetooth
+firmware-realtek

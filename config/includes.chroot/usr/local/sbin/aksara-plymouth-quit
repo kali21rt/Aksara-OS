@@ -1,0 +1,9 @@
+#!/bin/sh
+# Finish the boot splash, then close it right before the login screen appears (OpenRC-safe)
+command -v plymouth >/dev/null 2>&1 || exit 0
+plymouth --ping >/dev/null 2>&1 || exit 0
+# let the progress bar run to 100%, then hand the screen to the login screen
+plymouth update --status=complete >/dev/null 2>&1
+sleep 0.3
+plymouth quit --retain-splash >/dev/null 2>&1 || plymouth quit >/dev/null 2>&1
+exit 0

@@ -1,0 +1,4 @@
+# Aksara OS uses LightDM (live autologin into niri). Never install another login manager.
+Package: gdm3 sddm lxdm slim xdm nodm
+Pin: release *
+Pin-Priority: -1

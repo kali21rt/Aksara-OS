@@ -1,0 +1,55 @@
+#!/bin/sh
+# Binary hook: themed live GRUB menu (floating, Kayon palette). Keeps the stock menu as grub.cfg.stock.
+[ -d binary ] || cd /work 2>/dev/null || exit 0
+G=binary/boot/grub
+T=chroot/boot/grub/themes/aksara
+if [ ! -f "$G/grub.cfg" ]; then echo "aksara-grub: no $G/grub.cfg (syslinux-only build); skipped"; exit 0; fi
+if [ ! -f "$T/theme.txt" ]; then echo "aksara-grub: theme missing in chroot; skipped" >&2; exit 0; fi
+mkdir -p "$G/aksara-theme"
+cp -a "$T/." "$G/aksara-theme/"
+cp -f /usr/share/grub/unicode.pf2 "$G/unicode.pf2" 2>/dev/null || cp -f chroot/usr/share/grub/unicode.pf2 "$G/unicode.pf2" 2>/dev/null || true
+LIN=$(grep -m1 -E '^[[:space:]]*linux[[:space:]]' "$G/grub.cfg" | sed 's/^[[:space:]]*//')
+INI=$(grep -m1 -E '^[[:space:]]*initrd[[:space:]]' "$G/grub.cfg" | sed 's/^[[:space:]]*//')
+if [ -z "$LIN" ] || [ -z "$INI" ]; then echo "aksara-grub: linux/initrd lines not found; stock menu kept" >&2; exit 0; fi
+cp -f "$G/grub.cfg" "$G/grub.cfg.stock"
+cat > "$G/grub.cfg" <<EOF
+set default=0
+set timeout=10
+set timeout_style=menu
+
+insmod part_gpt
+insmod part_msdos
+insmod iso9660
+insmod all_video
+insmod gfxterm
+insmod gfxmenu
+insmod png
+
+set gfxmode=1280x720,1024x768,auto
+set gfxpayload=keep
+if [ -f /boot/grub/aksara-theme/aksara-16.pf2 ]; then loadfont /boot/grub/aksara-theme/aksara-16.pf2; fi
+if [ -f /boot/grub/aksara-theme/aksara-24.pf2 ]; then loadfont /boot/grub/aksara-theme/aksara-24.pf2; fi
+if [ -f /boot/grub/unicode.pf2 ]; then loadfont /boot/grub/unicode.pf2; fi
+terminal_output gfxterm
+set theme=/boot/grub/aksara-theme/theme.txt
+export theme
+
+menuentry "Aksara OS (Live)" --class aksara {
+    $LIN
+    $INI
+}
+menuentry "Aksara OS (Live, safe mode: i3)" --class aksara {
+    $LIN aksara.session=i3
+    $INI
+}
+menuentry "Aksara OS (Live, safe graphics: i3, nomodeset)" --class aksara {
+    $LIN nomodeset aksara.session=i3
+    $INI
+}
+menuentry "Aksara OS (Live, load into RAM)" --class aksara {
+    $LIN toram
+    $INI
+}
+EOF
+echo "aksara-grub: themed live menu written"
+exit 0

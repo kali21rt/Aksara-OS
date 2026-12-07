@@ -1,0 +1,22 @@
+#!/bin/sh
+# X11 apps on niri: niri starts xwayland-satellite on demand when it is in PATH.
+set -e
+X=$(command -v xwayland-satellite || true)
+[ -n "$X" ] || { echo "apps: xwayland-satellite missing" >&2; exit 1; }
+command -v Xwayland >/dev/null || { echo "apps: Xwayland missing" >&2; exit 1; }
+if ldd "$X" | grep -q 'not found'; then
+  ldd "$X" | grep 'not found' >&2; echo "apps: xwayland-satellite misses libraries" >&2; exit 1
+fi
+echo "apps: X11 support via $X"
+# "Install Aksara OS" is the installer entry; Calamares' generic "Install System" is hidden.
+for f in /usr/share/applications/*.desktop; do
+  [ -f "$f" ] || continue
+  grep -qi '^Exec=.*calamares' "$f" || continue
+  grep -q '^Name=Install Aksara OS' "$f" && continue
+  if grep -q '^NoDisplay=' "$f"; then
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f"
+  else
+    sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"
+  fi
+  echo "apps: hidden from the menu: $(basename "$f")"
+done

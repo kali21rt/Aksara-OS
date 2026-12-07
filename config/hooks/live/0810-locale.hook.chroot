@@ -1,0 +1,9 @@
+#!/bin/sh
+sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+grep -q '^en_US.UTF-8 UTF-8' /etc/locale.gen || echo 'en_US.UTF-8 UTF-8' >> /etc/locale.gen
+locale-gen || true
+cat > /etc/default/locale <<'LOC'
+LANG=en_US.UTF-8
+LANGUAGE=en_US:en
+LOC
+exit 0

@@ -1,0 +1,6 @@
+#!/bin/sh
+chmod 0755 /usr/local/bin/aksara /usr/local/bin/aksara-wallpaper
+mkdir -p /usr/share/backgrounds/aksara/nature /usr/share/backgrounds/aksara/culture /usr/share/backgrounds/aksara/batik
+find /usr/share/backgrounds/aksara -type d -exec chmod 755 {} +
+find /usr/share/backgrounds/aksara -type f -exec chmod 644 {} +
+exit 0
