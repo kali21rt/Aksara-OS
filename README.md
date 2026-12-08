@@ -7,7 +7,7 @@
 
 <p align="center">
   A light, systemd-free Linux desktop that is ready to use from the first login:
-  a hobby distribution made by one person, with the help of AI.
+  a hobby distribution made by one person.
 </p>
 
 > **Status: 0.98 beta.** Aksara OS works on the machines it was tested on, but it is not
