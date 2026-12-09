@@ -16,6 +16,7 @@ version (from `VERSION`) into the six places that show it.
 | `config/` | the OS (below) |
 | `tools/` | small helpers: `set-version.py`, `release.sh` (publish a release), `all-code.py` (all code in one file to read), the GRUB theme, sounds and logo makers |
 | `docs/releases/` | release notes, one file per version |
+| `docs/ROADMAP.md` | what comes in the next releases |
 | `assets/`, `brand/` | logos |
 | `old/` | scripts from before 0.99, not used (see `old/README.md`) |
 
