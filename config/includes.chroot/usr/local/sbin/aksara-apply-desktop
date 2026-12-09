@@ -11,7 +11,7 @@ echo "== apply desktop: $choice ($(date)) =="
 export DEBIAN_FRONTEND=noninteractive
 
 NIRI_PKGS="waybar fuzzel swaylock swaybg mako-notifier wofi foot"
-I3_PKGS="i3 i3-wm i3status i3lock rofi feh arandr dunst"
+I3_PKGS="i3 i3-wm i3status i3lock rofi feh arandr dunst picom"
 XFCE_PKGS="xfce4 xfce4-goodies xfce4-session xfce4-panel xfce4-settings xfwm4 xfdesktop4 xfce4-terminal"
 CINNAMON_PKGS="cinnamon cinnamon-session cinnamon-control-center cinnamon-screensaver muffin nemo gnome-terminal"
 

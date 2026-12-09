@@ -32,6 +32,7 @@ xdg-user-dirs
 xdg-user-dirs-gtk
 i3
 i3status
+picom
 i3lock
 rofi
 feh

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Start picom for i3: rounded corners, shadows, animations. Tries the GL backend, then
+# the slower xrender one (virtual machines, old graphics). Skipped in safe graphics
+# mode (nomodeset): i3 then runs plain, which is the point of that mode.
+grep -qw nomodeset /proc/cmdline && exit 0
+command -v picom >/dev/null 2>&1 || exit 0
+pkill -u "$(id -u)" -x picom 2>/dev/null
+picom --backend glx >/dev/null 2>&1 &
+sleep 1
+pgrep -u "$(id -u)" -x picom >/dev/null && exit 0
+exec picom --backend xrender >/dev/null 2>&1

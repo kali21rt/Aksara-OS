@@ -1,0 +1,20 @@
+# Aksara OS: i3status (the bar on i3)
+general {
+    colors = true
+    color_good = "#b49c62"
+    color_degraded = "#d6761e"
+    color_bad = "#b5533c"
+    interval = 5
+    separator = ""
+}
+order += "wireless _first_"
+order += "ethernet _first_"
+order += "battery all"
+order += "volume master"
+order += "tztime local"
+
+wireless _first_ { format_up = "Wi-Fi %essid" format_down = "" }
+ethernet _first_ { format_up = "Wired" format_down = "" }
+battery all { format = "%status %percentage" format_down = "" last_full_capacity = true integer_battery_capacity = true }
+volume master { format = "Vol %volume" format_muted = "Muted" device = "pulse" }
+tztime local { format = "%a %d %b  %H:%M" }

@@ -1,0 +1,11 @@
+/* Aksara OS: rofi (launcher on i3) */
+configuration {
+    modi: "drun,window,run";
+    show-icons: true;
+    icon-theme: "Adwaita";
+    display-drun: "Apps";
+    display-window: "Windows";
+    drun-display-format: "{name}";
+    font: "Plus Jakarta Sans 11";
+}
+@theme "~/.config/rofi/aksara.rasi"
