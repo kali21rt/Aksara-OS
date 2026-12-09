@@ -24,6 +24,7 @@
 /config/includes.chroot/usr/share/aksara-pakem/
 # Built or copied by build.sh on every build (not edited by hand)
 /config/includes.chroot/etc/aksara-build-id
+/aksara-system-update.tar.gz*
 /config/includes.chroot/usr/lib/x86_64-linux-gnu/libdisplay-info*
 /config/includes.chroot/usr/local/bin/matugen
 /config/includes.chroot/usr/local/bin/xwayland-satellite

@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""aksara-system-update: update Aksara OS's own system files to a newer release.
+
+  aksara-system-update check              "up to date 1", "update 1.1 (you have 1)"
+  aksara-system-update apply [TAG]        back up, then update to TAG (default: newest)
+  aksara-system-update apply --file F     use a downloaded release file (no internet needed)
+  aksara-system-update apply --from DIR   use a checkout of the Aksara-OS repository
+  aksara-system-update rollback           put back the files from before the last update
+  aksara-system-update status             version, repository, backups
+  aksara-system-update bundle DIR OUT     make the release file OUT from a checkout DIR
+  --root DIR (with apply/rollback/status) works on a system mounted at DIR, for example
+  from the live USB when the installed system does not start.
+
+A release says what it changes in config/update.list (scripts, services, hooks, new
+packages); the release file aksara-system-update.tar.gz on GitHub carries those files
+and its .sha256 next to it. Packages from Devuan update through apt (aksara update),
+the desktop files in each home through aksara-update (pakem).
+The repository: "repo = owner/name" in /etc/aksara/system-update.conf, else
+kali21rt/Aksara-OS.
+"""
+import fnmatch
+import glob
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+CONF = "/etc/aksara/system-update.conf"
+STATE = "/var/lib/aksara-system-update/state.json"
+BACKUPS = "/var/backups/aksara-system-update"
+LOCK = "/run/aksara-system-update.lock"
+ASSET = "aksara-system-update.tar.gz"
+UA = {"User-Agent": "aksara-system-update"}
+ROOT = "/"
+# files the hooks rewrite: saved before the hooks run, so rollback puts them back
+HOOK_FILES = ["/usr/lib/os-release", "/etc/issue", "/etc/issue.net", "/etc/inittab",
+              "/etc/apt/apt.conf.d/99zz-aksara-secure", "/etc/sysctl.d/90-aksara-sysrq.conf",
+              "/etc/sysctl.d/90-aksara-zram.conf"]
+
+
+def R(path):
+    """A path of the system being updated (ROOT is / unless --root is given)."""
+    return os.path.join(ROOT, path.lstrip("/"))
+
+
+def in_root(cmd):
+    return cmd if ROOT == "/" else ["chroot", ROOT] + cmd
+
+
+def say(msg):
+    print(msg, flush=True)
+
+
+def die(msg, code=1):
+    print("aksara-system-update: " + msg, file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+def repo():
+    try:
+        for line in open(R(CONF), encoding="utf-8"):
+            k, _, v = line.partition("=")
+            if k.strip() == "repo" and v.strip():
+                return v.strip()
+    except OSError:
+        pass
+    return "kali21rt/Aksara-OS"
+
+
+def vkey(v):
+    """'v1.2' or '0.98' -> (1, 2) / (0, 98); anything else sorts lowest."""
+    v = v.strip().lstrip("vV").split(" ")[0]
+    try:
+        return tuple(int(x) for x in v.split("."))
+    except ValueError:
+        return (-1,)
+
+
+def installed_version():
+    try:
+        for line in open(R("/usr/lib/os-release"), encoding="utf-8"):
+            if line.startswith("VERSION_ID="):
+                return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return "unknown"
+
+
+def fetch(url, dest=None):
+    req = urllib.request.Request(url, headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            if dest is None:
+                return r.read()
+            with open(dest, "wb") as f:
+                shutil.copyfileobj(r, f)
+    except urllib.error.HTTPError as e:
+        die("%s: HTTP %d" % (url, e.code))
+    except (urllib.error.URLError, OSError) as e:
+        die("cannot reach %s (%s). Is the internet on?" % (url, getattr(e, "reason", e)))
+
+
+def latest_release():
+    data = json.loads(fetch("https://api.github.com/repos/%s/releases/latest" % repo()))
+    return data["tag_name"]
+
+
+# ---------------------------------------------------------------- the update source
+class Source:
+    """A release, unpacked: VERSION, update.list, root/ (files for /), hooks/."""
+
+    def __init__(self, root, hooks, listfile, versionfile, tracked=None):
+        self.root, self.hooks, self.listfile = root, hooks, listfile
+        self.version = open(versionfile, encoding="utf-8").read().split("\n")[0].strip()
+        self.tracked = tracked          # set of paths under root, or None for all
+
+    @classmethod
+    def from_checkout(cls, d):
+        d = os.path.abspath(d)
+        need = ["VERSION", "config/update.list", "config/includes.chroot", "config/hooks/live"]
+        for n in need:
+            if not os.path.exists(os.path.join(d, n)):
+                die("%s is not an Aksara-OS checkout (no %s)" % (d, n))
+        tracked = None
+        if os.path.isdir(os.path.join(d, ".git")) and shutil.which("git"):
+            # built files (niri, matugen...) sit in the tree but are not part of a release
+            out = subprocess.run(["git", "-C", d, "ls-files", "config/includes.chroot"],
+                                 capture_output=True, text=True)
+            if out.returncode == 0:
+                pre = "config/includes.chroot/"
+                tracked = {p[len(pre):] for p in out.stdout.splitlines() if p.startswith(pre)}
+        return cls(os.path.join(d, "config/includes.chroot"), os.path.join(d, "config/hooks/live"),
+                   os.path.join(d, "config/update.list"), os.path.join(d, "VERSION"), tracked)
+
+    @classmethod
+    def from_bundle(cls, d):
+        return cls(os.path.join(d, "root"), os.path.join(d, "hooks"),
+                   os.path.join(d, "update.list"), os.path.join(d, "VERSION"))
+
+    def actions(self):
+        acts = []
+        for n, line in enumerate(open(self.listfile, encoding="utf-8"), 1):
+            line = line.split("#", 1)[0].split()
+            if not line:
+                continue
+            verb, args = line[0], line[1:]
+            if verb not in ("update", "add", "install", "purge", "drop-service", "hook", "start"):
+                die("update.list line %d: unknown word %r" % (n, verb))
+            if not args:
+                die("update.list line %d: %s needs a name" % (n, verb))
+            acts.append((verb, args))
+        return acts
+
+    def files(self, pattern):
+        """Paths (relative to root) matching PATH or FOLDER/*: files only."""
+        pattern = pattern.strip("/")
+        if pattern.endswith("/*"):
+            found = sorted(os.path.relpath(p, self.root)
+                           for p in glob.glob(os.path.join(self.root, pattern))
+                           if os.path.isfile(p) and not os.path.islink(p))
+        else:
+            found = [pattern] if os.path.isfile(os.path.join(self.root, pattern)) else []
+        if self.tracked is not None:
+            found = [p for p in found if p in self.tracked]
+        return found
+
+
+# ---------------------------------------------------------------- bundle (release file)
+def cmd_bundle(checkout, out):
+    src = Source.from_checkout(checkout)
+    with tempfile.TemporaryDirectory() as t:
+        top = os.path.join(t, "aksara-system-update")
+        os.makedirs(os.path.join(top, "root"))
+        os.makedirs(os.path.join(top, "hooks"))
+        shutil.copy2(src.listfile, os.path.join(top, "update.list"))
+        with open(os.path.join(top, "VERSION"), "w", encoding="utf-8") as f:
+            f.write(open(os.path.join(os.path.abspath(checkout), "VERSION"), encoding="utf-8").read())
+        nfiles = 0
+        for verb, args in src.actions():
+            if verb in ("update", "add"):
+                for a in args:
+                    found = src.files(a)
+                    if not found and verb == "add":
+                        die("update.list: add %s: no such file in config/includes.chroot" % a)
+                    for p in found:
+                        d = os.path.join(top, "root", p)
+                        os.makedirs(os.path.dirname(d), exist_ok=True)
+                        shutil.copy2(os.path.join(src.root, p), d)
+                        nfiles += 1
+            elif verb == "hook":
+                for a in args:
+                    h = os.path.join(src.hooks, a)
+                    if not os.path.isfile(h):
+                        die("update.list: hook %s: not in config/hooks/live" % a)
+                    shutil.copy2(h, os.path.join(top, "hooks", a))
+        with tarfile.open(out, "w:gz") as tf:
+            tf.add(top, arcname="aksara-system-update")
+    digest = hashlib.sha256(open(out, "rb").read()).hexdigest()
+    with open(out + ".sha256", "w", encoding="utf-8") as f:
+        f.write("%s  %s\n" % (digest, os.path.basename(out)))
+    say("bundle: %s (%d files, version %s)" % (out, nfiles, src.version))
+
+
+def unpack_bundle(tgz, want, workdir):
+    got = hashlib.sha256(open(tgz, "rb").read()).hexdigest()
+    if want is not None and want != got:
+        die("the release file is damaged (sha256 differs); nothing was changed")
+    with tarfile.open(tgz) as tf:
+        tf.extractall(workdir, filter="data")
+    top = os.path.join(workdir, "aksara-system-update")
+    if not os.path.isfile(os.path.join(top, "update.list")):
+        die("%s is not an aksara-system-update release file" % tgz)
+    return Source.from_bundle(top)
+
+
+def download_bundle(tag, workdir):
+    base = "https://github.com/%s/releases/download/%s/" % (repo(), tag)
+    tgz = os.path.join(workdir, ASSET)
+    say("download: %s%s" % (base, ASSET))
+    fetch(base + ASSET, tgz)
+    want = fetch(base + ASSET + ".sha256").decode().split()[0]
+    return unpack_bundle(tgz, want, workdir)
+
+
+# ---------------------------------------------------------------- apply
+def run(cmd, quiet=False):
+    r = subprocess.run(in_root(cmd), capture_output=quiet, text=True)
+    return r.returncode == 0
+
+
+def pkg_installed(p):
+    r = subprocess.run(in_root(["dpkg-query", "-W", "-f=${Status}", p]), capture_output=True, text=True)
+    return r.returncode == 0 and "install ok installed" in r.stdout
+
+
+def same(a, b):
+    try:
+        if os.path.getsize(a) != os.path.getsize(b):
+            return False
+        return open(a, "rb").read() == open(b, "rb").read() and \
+            (os.stat(a).st_mode & 0o7777) == (os.stat(b).st_mode & 0o7777)
+    except OSError:
+        return False
+
+
+class Backup:
+    def __init__(self, version_from, version_to):
+        self.dir = os.path.join(R(BACKUPS), time.strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(os.path.join(self.dir, "files"))
+        self.info = {"from": version_from, "to": version_to, "saved": [], "new": [],
+                     "services": [], "date": time.strftime("%F %T")}
+
+    def keep(self, dest):
+        """dest is a path on the updated system (/etc/x); saved once."""
+        if dest in self.info["saved"] or dest in self.info["new"]:
+            return
+        if os.path.lexists(R(dest)):
+            b = os.path.join(self.dir, "files", dest.lstrip("/"))
+            os.makedirs(os.path.dirname(b), exist_ok=True)
+            shutil.copy2(R(dest), b, follow_symlinks=False)
+            self.info["saved"].append(dest)
+        else:
+            self.info["new"].append(dest)
+
+    def write(self):
+        with open(os.path.join(self.dir, "info.json"), "w", encoding="utf-8") as f:
+            json.dump(self.info, f, indent=1)
+
+
+def put(src, dest):
+    """Copy src over dest (a real path), atomically, owned by root."""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix=".aksara-new.")
+    os.close(fd)
+    shutil.copy2(src, tmp)
+    os.chown(tmp, 0, 0)
+    os.replace(tmp, dest)
+
+
+def apply(src, force=False):
+    have = installed_version()
+    if not force and vkey(src.version) <= vkey(have):
+        say("up to date %s (the release is %s); nothing to do" % (have, src.version))
+        return
+    say("== Aksara OS %s -> %s" % (have, src.version))
+    acts = src.actions()
+    bk = Backup(have, src.version)
+    changed = 0
+
+    # 1. files
+    for verb, args in acts:
+        if verb not in ("update", "add"):
+            continue
+        for a in args:
+            for p in src.files(a):
+                s, d = os.path.join(src.root, p), "/" + p
+                if verb == "update" and not os.path.lexists(R(d)):
+                    continue            # removed on purpose (other desktop, live session)
+                if same(s, R(d)):
+                    continue
+                bk.keep(d)
+                put(s, R(d))
+                changed += 1
+                say("  file  %s" % d)
+
+    # 2. packages and services
+    apt_ready = False
+    for verb, args in acts:
+        if verb == "install":
+            todo = [p for p in args if not pkg_installed(p)]
+            if not todo:
+                continue
+            if not apt_ready:
+                run(["apt-get", "update", "-q"])
+                apt_ready = True
+            say("  install %s" % " ".join(todo))
+            env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+            r = subprocess.run(in_root(["apt-get", "install", "-y", "-q"] + todo), env=env)
+            if r.returncode != 0:
+                say("  warning: could not install %s (try again later: aksara install %s)"
+                    % (" ".join(todo), " ".join(todo)))
+        elif verb == "purge":
+            todo = [p for p in args if pkg_installed(p)]
+            if todo:
+                say("  purge %s" % " ".join(todo))
+                env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+                subprocess.run(in_root(["apt-get", "purge", "-y", "-q"] + todo), env=env)
+        elif verb == "drop-service":
+            for name in args:
+                init = "/etc/init.d/" + name
+                if not os.path.exists(R(init)):
+                    continue
+                levels = [lv for lv in os.listdir(R("/etc/runlevels"))
+                          if os.path.lexists(R("/etc/runlevels/%s/%s" % (lv, name)))]
+                run(["rc-service", name, "stop"], quiet=True)
+                for lv in levels:
+                    run(["rc-update", "del", name, lv], quiet=True)
+                bk.keep(init)
+                os.remove(R(init))
+                bk.info["services"].append({"name": name, "levels": levels})
+                changed += 1
+                say("  service %s removed" % name)
+
+    # 3. hooks, then services to start now
+    if any(v == "hook" for v, _ in acts):
+        for f in HOOK_FILES:
+            bk.keep(f)
+    for verb, args in acts:
+        if verb == "hook":
+            for name in args:
+                say("  hook  %s" % name)
+                hook = os.path.join(src.hooks, name)
+                if ROOT != "/":
+                    shutil.copy2(hook, R("/tmp/" + name))
+                    hook = "/tmp/" + name
+                r = subprocess.run(in_root(["sh", hook]))
+                if r.returncode != 0:
+                    say("  warning: hook %s ended with code %d" % (name, r.returncode))
+        elif verb == "start":
+            for name in args:
+                if os.path.exists(R("/etc/init.d/" + name)) and ROOT == "/":
+                    run(["rc-service", name, "start"], quiet=True)
+
+    bk.write()
+    os.makedirs(os.path.dirname(R(STATE)), exist_ok=True)
+    with open(R(STATE), "w", encoding="utf-8") as f:
+        json.dump({"version": src.version, "from": have, "backup": bk.dir,
+                   "date": time.strftime("%F %T")}, f, indent=1)
+    say("== done: Aksara OS %s (%d files changed; backup in %s)" % (src.version, changed, bk.dir))
+    say("   Restart the computer to finish (services and consoles change at boot).")
+    say("   To undo the files: sudo aksara-system-update rollback")
+
+
+def cmd_rollback():
+    bdir = R(BACKUPS)
+    done = [b for b in os.listdir(bdir) if not b.endswith(".rolled-back")] if os.path.isdir(bdir) else []
+    if not done:
+        die("no backup to roll back to")
+    last = os.path.join(bdir, sorted(done)[-1])
+    info = json.load(open(os.path.join(last, "info.json"), encoding="utf-8"))
+    for dest in info["new"]:
+        if os.path.lexists(R(dest)):
+            os.remove(R(dest))
+            say("  removed %s" % dest)
+    for dest in info["saved"]:
+        b = os.path.join(last, "files", dest.lstrip("/"))
+        if os.path.islink(b):
+            if os.path.lexists(R(dest)):
+                os.remove(R(dest))
+            os.symlink(os.readlink(b), R(dest))
+        else:
+            put(b, R(dest))
+        say("  put back %s" % dest)
+    for svc in info.get("services", []):
+        for lv in svc["levels"]:
+            run(["rc-update", "add", svc["name"], lv], quiet=True)
+    shutil.move(last, last + ".rolled-back")
+    try:
+        os.remove(R(STATE))
+    except OSError:
+        pass
+    say("== rolled back the files of %s -> %s. Packages stay; see: nala history"
+        % (info["from"], info["to"]))
+    say("   Restart the computer to finish.")
+
+
+def cmd_status():
+    say("Aksara OS %s (repository %s)" % (installed_version(), repo()))
+    try:
+        s = json.load(open(R(STATE), encoding="utf-8"))
+        say("last update: %s -> %s on %s" % (s["from"], s["version"], s["date"]))
+    except (OSError, ValueError, KeyError):
+        say("last update: none")
+    if os.path.isdir(R(BACKUPS)):
+        for b in sorted(os.listdir(R(BACKUPS))):
+            say("backup: %s/%s" % (BACKUPS, b))
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("run it as root: sudo aksara-system-update %s" % " ".join(sys.argv[1:]))
+    import fcntl
+    global _lock
+    _lock = open(LOCK, "w")
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        die("another update is running")
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return
+    global ROOT
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv) or not os.path.isdir(argv[i + 1]):
+            die("--root needs the folder where the system is mounted")
+        ROOT = os.path.abspath(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "check":
+        tag, have = latest_release(), installed_version()
+        if vkey(tag) > vkey(have):
+            say("update %s (you have %s)" % (tag.lstrip("vV"), have))
+        else:
+            say("up to date %s" % have)
+    elif cmd == "apply":
+        force = "--force" in rest
+        rest = [r for r in rest if r != "--force"]
+        if rest[:1] == ["--file"]:
+            if len(rest) < 2 or not os.path.isfile(rest[1]):
+                die("apply --file needs the release file (%s)" % ASSET)
+            need_root()
+            want = None
+            if os.path.isfile(rest[1] + ".sha256"):
+                want = open(rest[1] + ".sha256", encoding="utf-8").read().split()[0]
+            else:
+                say("note: no %s.sha256 next to it, so the file is not checked" % os.path.basename(rest[1]))
+            with tempfile.TemporaryDirectory() as w:
+                apply(unpack_bundle(rest[1], want, w), force)
+            return
+        if rest[:1] == ["--from"]:
+            if len(rest) < 2:
+                die("apply --from needs a folder")
+            need_root()
+            apply(Source.from_checkout(rest[1]), force)
+            return
+        need_root()
+        tag = rest[0] if rest else latest_release()
+        have = installed_version()
+        if not force and vkey(tag) <= vkey(have):
+            say("up to date %s" % have)
+            return
+        with tempfile.TemporaryDirectory() as w:
+            apply(download_bundle(tag, w), force)
+    elif cmd == "rollback":
+        need_root()
+        cmd_rollback()
+    elif cmd == "status":
+        cmd_status()
+    elif cmd == "bundle":
+        if len(rest) != 2:
+            die("usage: aksara-system-update bundle CHECKOUT OUT.tar.gz")
+        cmd_bundle(rest[0], rest[1])
+    else:
+        die("unknown command %r (try: check, apply, rollback, status)" % cmd, 2)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

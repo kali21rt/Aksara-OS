@@ -1,0 +1,45 @@
+# What aksara-system-update puts on an installed Aksara OS when it updates to this
+# release. Paths are under config/includes.chroot (= / on the installed system).
+#
+#   update PATH...      replace a file only where it is already installed. A file the
+#                       installer removed (the other desktops, the live session) stays away.
+#                       PATH may end in /* for every file of a folder (not subfolders).
+#   add PATH...         install a file even where it is not there yet (new in a release)
+#   install PKG...      install packages new in this release (nala, else apt)
+#   purge PKG...        remove packages, only when installed
+#   drop-service NAME   stop an OpenRC service, take it off every runlevel, delete it
+#   hook NAME           run config/hooks/live/NAME (only hooks safe to run again)
+#   start NAME          start an OpenRC service now (after its hook added it to a runlevel)
+#
+# Packages from Devuan update through apt (aksara update); the desktop files in each
+# home (pakem) through aksara-update. Neither is listed here.
+
+# Aksara's own programs
+update usr/local/bin/*
+update usr/local/sbin/aksara-plymouth-quit
+add    usr/local/bin/aksara-windows
+add    usr/local/bin/nala
+add    usr/local/sbin/aksara-system-update
+
+# swap in RAM (zram)
+add    etc/init.d/aksara-zram
+add    etc/sysctl.d/90-aksara-zram.conf
+hook   5295-aksara-zram.hook.chroot
+start  aksara-zram
+
+# new folder for new users' wallpapers
+add    etc/skel/Pictures/Wallpapers/README.txt
+
+# Nala, the friendlier apt (aksara install/remove/history use it)
+install nala
+
+# live session leftovers on systems installed from 0.98
+drop-service aksara-live-autologin
+purge  live-tools
+
+# services trimmed (ModemManager, uuidd, bootlogd, consoles F3-F6), apt signature
+# checks, Flatpak icon folders, and the version in /etc/os-release
+hook   5290-aksara-trim-services.hook.chroot
+hook   9990-aksara-apt-secure.hook.chroot
+hook   5270-aksara-flatpak-dirs.hook.chroot
+hook   0300-os-release.hook.chroot

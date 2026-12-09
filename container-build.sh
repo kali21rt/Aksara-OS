@@ -174,6 +174,8 @@ echo "-- polish checks --"
 need "XFCE session present" '[ -f "$R/usr/share/xsessions/xfce.desktop" ]'
 need "Cinnamon session present" '[ -f "$R/usr/share/xsessions/cinnamon.desktop" ]'
 need "nala installed, aksara uses it, nala fetch blocked" 'chroot "$R" dpkg-query -W -f="\${Status}" nala 2>/dev/null | grep -q "install ok installed" && grep -q have_nala "$R/usr/local/bin/aksara" && grep -q "fetch)" "$R/usr/local/bin/nala"'
+need "aksara-system-update installed (updates for installed systems)" '[ -x "$R/usr/local/sbin/aksara-system-update" ] && chroot "$R" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" /usr/local/sbin/aksara-system-update'
+need "aksara update runs the system updater" 'grep -q "aksara-system-update apply" "$R/usr/local/bin/aksara"'
 need "package fish (optional shell)" 'chroot "$R" dpkg-query -W -f="\${Status}" fish 2>/dev/null | grep -q "install ok installed"'
 need "desktop chooser is text-only: no preview images" '! ls "$R"/usr/share/aksara/previews/*.png >/dev/null 2>&1'
 need "aksara CLI has install/search/remove" 'grep -q cmd_install "$R/usr/local/bin/aksara" && sh -n "$R/usr/local/bin/aksara"'

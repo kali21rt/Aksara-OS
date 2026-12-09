@@ -14,7 +14,8 @@ Usage: aksara <command> [options]
 
 Commands:
   info                    Show system summary (fastfetch)
-  update [--all]          Run apt update + upgrade (--all also updates Flatpak apps)
+  update [--all]          Update packages, Aksara's system files and your desktop files
+                          (--all also updates Flatpak apps)
   install <name>...       Install from apt, or from Flathub when apt has no such package
   search <term>           Search apt and Flathub
   remove <name>...        Remove an apt package or a Flatpak app
@@ -62,8 +63,20 @@ cmd_update() {
       *) echo "aksara update: unknown option '$a'" >&2; return 2 ;;
     esac
   done
+  echo "== packages (Devuan)"
   if have_nala; then as_root nala upgrade -y || return 1
   else as_root apt update && as_root apt upgrade -y || return 1; fi
+  # Aksara's own system files (scripts, services) when a new Aksara OS release is out
+  if [ -x /usr/local/sbin/aksara-system-update ]; then
+    echo "== Aksara OS system files"
+    as_root /usr/local/sbin/aksara-system-update apply \
+      || echo "aksara update: the system files were not updated (see above)" >&2
+  fi
+  # the desktop files in this home (pakem's own updater)
+  if command -v aksara-update >/dev/null 2>&1; then
+    echo "== desktop files"
+    aksara-update apply || echo "aksara update: the desktop files were not updated (see above)" >&2
+  fi
   if [ "$all" -eq 1 ] && command -v flatpak >/dev/null 2>&1; then
     flatpak update -y
   fi

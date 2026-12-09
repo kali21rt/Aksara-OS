@@ -11,7 +11,8 @@
 #   2. pakem       the desktop: unpack the tarball, build its Rust tools (cached), stage it
 #   3. niri        niri from source (cached in cache-niri/)
 #   4. X11 apps    xwayland-satellite: Debian package if new enough, else built (cached)
-#   5. checks      /etc/skel checks, every package exists, Devuan security repository
+#   5. checks      /etc/skel checks, every package exists, Devuan security repository,
+#                  the update file for installed systems (config/update.list)
 #   6. build       live-build in Podman (container-build.sh, 25-40 min), checks inside
 #   7. result
 # Stops with "STOP:" on a problem; the terminal stays open.
@@ -218,8 +219,13 @@ for suite in excalibur-security excalibur-updates; do
 done
 echo "  OK   Devuan security and updates repositories"
 
+# the release file for installed systems (aksara-system-update), from config/update.list
+python3 "$INC/usr/local/sbin/aksara-system-update" bundle . logs/aksara-system-update.tar.gz \
+  || stop "config/update.list names a file or hook that is not there"
+echo "  OK   update file for installed systems ($(du -h logs/aksara-system-update.tar.gz | cut -f1))"
+
 step "6. build the ISO (25-40 min, the screen stays quiet)"
-rm -f ./*.iso ./*.iso.sha256
+rm -f ./*.iso ./*.iso.sha256 ./aksara-system-update.tar.gz*
 sudo rm -rf .build chroot binary
 INHIBIT=""
 # keep the laptop awake during the build (Fedora host); skipped where it cannot run
@@ -241,6 +247,7 @@ if [ "$rc" -ne 0 ] || ! ls ./*.iso >/dev/null 2>&1; then
 fi
 grep -E '(zram|trim|seat|pakem|apps|flatpak|apt-secure|session|brand): ' "$LOG" | tail -14 | sed 's/^/  /'
 echo "  checks: $(grep -c '^  OK ' "$LOG") OK, $(grep -cE '^  (FAILED|MISSING)' "$LOG") failed"
-ls -lh --time-style='+%F %T' ./*.iso ./*.iso.sha256
+mv logs/aksara-system-update.tar.gz logs/aksara-system-update.tar.gz.sha256 .
+ls -lh --time-style='+%F %T' ./*.iso ./*.iso.sha256 ./aksara-system-update.tar.gz*
 cat "$INC/etc/aksara-build-id"
 echo "Done: Aksara OS $VERL. On the booted system, compare with: cat /etc/aksara-build-id"

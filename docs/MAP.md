@@ -11,6 +11,7 @@ version (from `VERSION`) into the six places that show it.
 | `build.sh` | the one script to run: builds the ISO |
 | `container-build.sh` | runs inside Podman (called by `build.sh`): live-build, then more than 100 checks on the result |
 | `VERSION` | the version, two lines (`0.99` and `0.99 (beta)`) |
+| `config/update.list` | what an installed system gets when it updates to this release |
 | `auto/config` | live-build settings: mirrors, bootloaders, boot parameters |
 | `config/` | the OS (below) |
 | `tools/` | small helpers: `set-version.py`, the GRUB theme, sounds and logo makers |
@@ -45,6 +46,7 @@ version (from `VERSION`) into the six places that show it.
 | Flatpak apps and icons in the launcher | hook `5270-aksara-flatpak-dirs`, the Flatpak lines in `aksara-niri-session` |
 | X11 apps on niri | hook `5240-aksara-apps`, `package-lists/aksara-x11.list.chroot` |
 | apt signature checks | hook `9990-aksara-apt-secure` |
+| Updates on installed systems | `includes.chroot/usr/local/sbin/aksara-system-update`, `config/update.list`; `aksara update` runs it |
 | Version shown somewhere is wrong | `VERSION`, then `python3 tools/set-version.py` |
 | Boot splash | `includes.chroot/usr/share/plymouth/themes/aksara-kayon/`, hook `0900-plymouth` |
 | GRUB look | `includes.chroot/boot/grub/themes/aksara/`, made by `tools/make-grub-theme.py` |
