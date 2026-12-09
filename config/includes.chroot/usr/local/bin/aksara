@@ -18,6 +18,7 @@ Commands:
   install <name>...       Install from apt, or from Flathub when apt has no such package
   search <term>           Search apt and Flathub
   remove <name>...        Remove an apt package or a Flatpak app
+  history [undo ID]       Package history, and undo one change (needs nala)
   clean [--autoremove]    Clear the package cache (--autoremove also removes unused packages)
   theme <args>            Manage themes (aksara-theme)
   wallpaper <args>        Manage wallpapers (aksara-wallpaper)
@@ -30,6 +31,15 @@ Commands:
   version                 Show build information
   help                    Show this help
 USAGE
+}
+
+# nala (when installed) shows apt's work more clearly and keeps a history with undo
+have_nala() { [ -x /usr/bin/nala ]; }
+
+cmd_history() {
+  have_nala || { echo "aksara history needs nala: aksara install nala" >&2; return 1; }
+  if [ "$1" = undo ] && [ -n "$2" ]; then as_root nala history undo "$2"
+  else nala history; fi
 }
 
 cmd_info() {
@@ -52,7 +62,8 @@ cmd_update() {
       *) echo "aksara update: unknown option '$a'" >&2; return 2 ;;
     esac
   done
-  as_root apt update && as_root apt upgrade -y || return 1
+  if have_nala; then as_root nala upgrade -y || return 1
+  else as_root apt update && as_root apt upgrade -y || return 1; fi
   if [ "$all" -eq 1 ] && command -v flatpak >/dev/null 2>&1; then
     flatpak update -y
   fi
@@ -89,7 +100,8 @@ cmd_install() {
   [ -n "$1" ] || { echo "Usage: aksara install <name>..." >&2; return 2; }
   for p in "$@"; do
     if apt-cache policy "$p" 2>/dev/null | grep -q 'Candidate: [^(]'; then
-      as_root apt install -y "$p" || return 1
+      if have_nala; then as_root nala install -y "$p" || return 1
+      else as_root apt install -y "$p" || return 1; fi
     elif command -v flatpak >/dev/null 2>&1 && flatpak remote-info flathub "$p" >/dev/null 2>&1; then
       as_root flatpak install --system -y --noninteractive flathub "$p" || return 1
     else
@@ -103,7 +115,8 @@ cmd_remove() {
   [ -n "$1" ] || { echo "Usage: aksara remove <name>..." >&2; return 2; }
   for p in "$@"; do
     if dpkg -s "$p" >/dev/null 2>&1; then
-      as_root apt remove -y "$p" || return 1
+      if have_nala; then as_root nala remove -y "$p" || return 1
+      else as_root apt remove -y "$p" || return 1; fi
     elif command -v flatpak >/dev/null 2>&1 && flatpak info "$p" >/dev/null 2>&1; then
       as_root flatpak uninstall --system -y "$p" || return 1
     else
@@ -146,6 +159,7 @@ case "${1:-help}" in
   install)    shift; cmd_install "$@" ;;
   search)     shift; cmd_search "$@" ;;
   remove)     shift; cmd_remove "$@" ;;
+  history)    shift; cmd_history "$@" ;;
   theme)      shift; exec aksara-theme "$@" ;;
   wallpaper)  shift; exec aksara-wallpaper "$@" ;;
   accent)     shift; exec aksara-accent "$@" ;;

@@ -107,7 +107,7 @@ fi
 
 echo "-- packages --"
 for p in swaylock swaybg foot waybar thunar firefox-esr btop pavucontrol pipewire wireplumber \
-         plymouth i3 lightdm calamares python3-pil; do
+         plymouth i3 xfce4 cinnamon lightdm calamares python3-pil; do
   need "package $p" "chroot $R dpkg-query -W -f='\${Status}' $p 2>/dev/null | grep -q 'install ok installed'"
 done
 need "fastfetch installed" "[ -x $R/usr/bin/fastfetch ] || [ -x $R/usr/local/bin/fastfetch ]"
@@ -171,7 +171,9 @@ du -h /work/binary/live/filesystem.squashfs 2>/dev/null | sed 's/^/  squashfs: /
 
 # --- POLISH CHECKS (polish-v06) ---
 echo "-- polish checks --"
-need "no XFCE or Cinnamon (they come with Aksara OS 1)" '! chroot "$R" dpkg-query -W -f="\${Status}\n" cinnamon xfce4 2>/dev/null | grep -q "install ok installed"'
+need "XFCE session present" '[ -f "$R/usr/share/xsessions/xfce.desktop" ]'
+need "Cinnamon session present" '[ -f "$R/usr/share/xsessions/cinnamon.desktop" ]'
+need "nala installed, aksara uses it, nala fetch blocked" 'chroot "$R" dpkg-query -W -f="\${Status}" nala 2>/dev/null | grep -q "install ok installed" && grep -q have_nala "$R/usr/local/bin/aksara" && grep -q "fetch)" "$R/usr/local/bin/nala"'
 need "package fish (optional shell)" 'chroot "$R" dpkg-query -W -f="\${Status}" fish 2>/dev/null | grep -q "install ok installed"'
 need "desktop chooser is text-only: no preview images" '! ls "$R"/usr/share/aksara/previews/*.png >/dev/null 2>&1'
 need "aksara CLI has install/search/remove" 'grep -q cmd_install "$R/usr/local/bin/aksara" && sh -n "$R/usr/local/bin/aksara"'
@@ -187,7 +189,7 @@ need "Plymouth ring asset and rotating script" 'test -f "$R/usr/share/plymouth/t
 need "boot starts services one at a time (rc_parallel NO), no saned" '! grep -q "^rc_parallel=.YES." "$R/etc/rc.conf" && ! test -e "$R/etc/runlevels/default/saned"'
 need "bar can open network settings" 'grep -q aksara-network "$R/etc/skel/.config/waybar/config" && test -x "$R/usr/local/bin/aksara-network"'
 need "launcher is wofi (mouse and scroll)" 'grep -q wofi "$R/usr/local/bin/aksara-launcher" && test -f "$R/etc/skel/.config/wofi/style.css"'
-need "chooser lists two desktops (niri, i3)" '[ "$(grep -c "^    - id:" "$R/etc/calamares/modules/packagechooser_desktop.conf")" -eq 2 ]'
+need "chooser lists four desktops (niri, i3, xfce, cinnamon)" '[ "$(grep -c "^    - id:" "$R/etc/calamares/modules/packagechooser_desktop.conf")" -eq 4 ]'
 need "aksaradesktop accepts cinnamon" 'grep -q cinnamon "$R/usr/local/lib/calamares/modules/aksaradesktop/main.py"'
 need "apply-desktop handles cinnamon" 'grep -q "CINNAMON_PKGS" "$R/usr/local/sbin/aksara-apply-desktop"'
 for f in kayon glow bar-track bar-fill; do chk usr/share/plymouth/themes/aksara-kayon/$f.png; done

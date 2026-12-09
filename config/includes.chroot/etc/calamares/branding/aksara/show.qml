@@ -32,7 +32,7 @@ Presentation {
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             color: "#d6761e"; font.pixelSize: 26
-            text: "Niri is the Aksara desktop.\nPlain i3 is the light X11 choice."
+            text: "Niri is the Aksara desktop.\nOr pick i3, XFCE or Cinnamon."
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter

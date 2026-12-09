@@ -1,0 +1,10 @@
+#!/bin/sh
+# Aksara OS: nala, except "nala fetch". Its mirror list is Debian and Ubuntu only, and
+# a Debian repository on Devuan (Aksara's base) can pull in systemd and break the system.
+case "$1" in
+  fetch)
+    echo "nala fetch is turned off on Aksara OS: it only knows Debian and Ubuntu mirrors," >&2
+    echo "and those do not fit Devuan, the base of Aksara. The Devuan mirror is already fast." >&2
+    exit 1 ;;
+esac
+exec /usr/bin/nala "$@"

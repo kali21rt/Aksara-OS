@@ -1,0 +1,6 @@
+# Aksara OS: XFCE, bundled offline. Removed on the installed system when another
+# desktop is chosen in the installer (aksara-apply-desktop).
+xfce4
+xfce4-goodies
+xfce4-terminal
+xfce4-power-manager

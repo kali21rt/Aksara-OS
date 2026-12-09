@@ -1,0 +1,5 @@
+# Aksara OS: Cinnamon, bundled offline. Removed on the installed system when another
+# desktop is chosen in the installer (aksara-apply-desktop).
+cinnamon
+nemo
+gnome-terminal
