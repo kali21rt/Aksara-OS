@@ -26,6 +26,10 @@ rm -f /etc/lightdm/lightdm.conf.d/99-aksara-default-session.conf
 
 apt-get purge -y live-boot live-boot-initramfs-tools live-config live-config-sysvinit || true
 apt-get purge -y calamares || true
+# the live session parts: autologin service and live-tools (seen running on an installed M710q)
+apt-get purge -y live-tools || true
+rc-update del aksara-live-autologin default 2>/dev/null || true
+rm -f /etc/init.d/aksara-live-autologin
 for s in dbus elogind NetworkManager lightdm; do
   rc-update add "$s" default >/dev/null 2>&1 || update-rc.d "$s" defaults >/dev/null 2>&1 || true
 done

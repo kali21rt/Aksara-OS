@@ -1,0 +1,5 @@
+#!/bin/sh
+# Aksara OS: zram swap on at boot, in the live system and on installed systems.
+set -e
+rc-update add aksara-zram boot >/dev/null
+echo "zram: aksara-zram in the boot runlevel"

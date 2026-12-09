@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""aksara-windows: window mode (floating or tiling) and minimize for the Aksara Niri session.
+
+  aksara-windows float          every new window opens floating, existing windows float too
+  aksara-windows tile           back to niri's scrolling tiling
+  aksara-windows toggle         switch between the two
+  aksara-windows status         print the mode: float or tile
+  aksara-windows minimize       hide the focused window
+  aksara-windows restore        bring back the window hidden last
+  aksara-windows list [--json]  the hidden windows
+  aksara-windows write MODE FILE  only write the niri include (used by the image build)
+
+The mode lives in ~/.config/niri/aksara/windows.kdl, included at the end of niri's
+config.kdl, so it wins over the settings above it. Niri has no minimize of its own:
+hidden windows go to a workspace at the bottom, and restore brings them back.
+"""
+import json
+import os
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+CONF = os.path.join(HOME, ".config/niri/aksara/windows.kdl")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+STATE = os.path.join(RUNTIME, "aksara-hidden-%d.json" % os.getuid())
+
+TEMPLATE = """// Written by aksara-windows: window mode and minimize. Change it with
+//   aksara-windows float | tile | toggle    (or Super+Alt+F)
+// mode: {mode}
+
+// Apps draw their own title bars, so windows can be dragged and resized
+// from the top and the edges.
+prefer-no-csd false
+{rule}
+binds {{
+    Mod+X hotkey-overlay-title="Hide the window (minimize)" {{ spawn "aksara-windows" "minimize"; }}
+    Mod+Shift+X hotkey-overlay-title="Bring back the last hidden window" {{ spawn "aksara-windows" "restore"; }}
+    Mod+Shift+V hotkey-overlay-title="Float or tile this window" {{ toggle-window-floating; }}
+    Mod+Alt+F hotkey-overlay-title="All windows: floating or tiling" {{ spawn "aksara-windows" "toggle"; }}
+}}
+"""
+
+FLOAT_RULE = """
+// Every new window opens floating, all on one workspace: move it with Super and the
+// left mouse button (or its title bar), resize it with Super and the right button.
+window-rule {
+    open-floating true
+}
+
+// Floating windows get a soft shadow, so they look lifted off the wallpaper. Their
+// background blur is off: it stayed behind at the old place after a move.
+window-rule {
+    match is-floating=true
+    shadow {
+        on
+        softness 40
+        spread 3
+        offset x=0 y=10
+        color "#00000066"
+    }
+    background-effect {
+        blur false
+    }
+}
+
+// Windows in the back are a little see-through, so the stack reads as layers;
+// the window in use stays solid.
+window-rule {
+    match is-floating=true is-active=false
+    opacity 0.92
+}
+
+// Floating windows pop in: they grow from 88 % and rise a little while fading in,
+// and shrink a little while fading out. If a shader fails, niri uses its own animation.
+animations {
+    window-open {
+        duration-ms 320
+        curve "ease-out-expo"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                float scale = 0.88 + 0.12 * p;
+                vec2 uv = (coords_geo.xy - vec2(0.5)) / scale + vec2(0.5);
+                uv.y -= (1.0 - p) * 0.04;
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                    return vec4(0.0);
+                }
+                vec3 coords_tex = niri_geo_to_tex * vec3(uv, 1.0);
+                return texture2D(niri_tex, coords_tex.st) * p;
+            }
+        "
+    }
+    window-close {
+        duration-ms 220
+        curve "ease-out-quad"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                float scale = 1.0 - 0.08 * p;
+                vec2 uv = (coords_geo.xy - vec2(0.5)) / scale + vec2(0.5);
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                    return vec4(0.0);
+                }
+                vec3 coords_tex = niri_geo_to_tex * vec3(uv, 1.0);
+                return texture2D(niri_tex, coords_tex.st) * (1.0 - p);
+            }
+        "
+    }
+}
+"""
+
+
+def render(mode):
+    return TEMPLATE.format(mode=mode, rule=FLOAT_RULE if mode == "float" else "")
+
+
+def niri(*args):
+    out = subprocess.run(["niri", "msg", "--json", *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit("aksara-windows: niri msg %s failed: %s" % (" ".join(args), out.stderr.strip()))
+    return json.loads(out.stdout or "null")
+
+
+def action(*args):
+    out = subprocess.run(["niri", "msg", "action", *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit("aksara-windows: niri msg action %s failed: %s" % (" ".join(args), out.stderr.strip()))
+
+
+def notify(text):
+    try:
+        subprocess.run(["notify-send", "-a", "Aksara", "-t", "2500", "Windows", text],
+                       capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def write_atomic(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def current_mode():
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("// mode: "):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return "tile"
+
+
+def set_mode(mode):
+    old = None
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            old = f.read()
+    except OSError:
+        pass
+    write_atomic(CONF, render(mode))
+    check = subprocess.run(["niri", "validate"], capture_output=True, text=True)
+    if check.returncode != 0:
+        if old is None:
+            os.remove(CONF)
+        else:
+            write_atomic(CONF, old)
+        sys.exit("aksara-windows: niri does not accept the new config, kept the old one:\n"
+                 + (check.stderr or check.stdout).strip())
+    # existing windows follow the mode too (new ones follow the window rule)
+    if os.environ.get("NIRI_SOCKET"):
+        hidden = set(load_state()["windows"])
+        for w in niri("windows") or []:
+            if w["id"] in hidden:
+                continue
+            if bool(w.get("is_floating")) != (mode == "float"):
+                action("toggle-window-floating", "--id", str(w["id"]))
+    notify("Floating windows: drag with Super + left button" if mode == "float"
+           else "Tiling windows: niri arranges them in columns")
+    print(mode)
+
+
+def load_state():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            data = json.load(f)
+        return {"workspace": data.get("workspace"), "windows": list(data.get("windows", []))}
+    except (OSError, ValueError):
+        return {"workspace": None, "windows": []}
+
+
+def save_state(state):
+    write_atomic(STATE, json.dumps(state))
+
+
+def minimize():
+    win = niri("focused-window")
+    if not win:
+        return
+    spaces = niri("workspaces") or []
+    by_id = {s["id"]: s for s in spaces}
+    here = by_id.get(win.get("workspace_id"))
+    if here is None:
+        sys.exit("aksara-windows: the focused window has no workspace")
+    state = load_state()
+    target = by_id.get(state["workspace"])
+    if target is None or target.get("output") != here.get("output") or target["id"] == here["id"]:
+        # the bottom workspace of this screen (niri keeps an empty one there)
+        same = [s for s in spaces if s.get("output") == here.get("output")]
+        target = max(same, key=lambda s: s["idx"])
+        if target["id"] == here["id"]:
+            notify("Nothing to hide into: open another workspace first")
+            return
+    action("move-window-to-workspace", "--window-id", str(win["id"]),
+           "--focus", "false", str(target["idx"]))
+    state["workspace"] = target["id"]
+    state["windows"] = [i for i in state["windows"] if i != win["id"]] + [win["id"]]
+    save_state(state)
+
+
+def restore():
+    state = load_state()
+    alive = {w["id"]: w for w in (niri("windows") or [])}
+    state["windows"] = [i for i in state["windows"] if i in alive]
+    if not state["windows"]:
+        save_state({"workspace": None, "windows": []})
+        notify("No hidden windows")
+        return
+    wid = state["windows"].pop()
+    here = next((s for s in (niri("workspaces") or []) if s.get("is_focused")), None)
+    if here is None:
+        sys.exit("aksara-windows: no focused workspace")
+    action("move-window-to-workspace", "--window-id", str(wid), "--focus", "true", str(here["idx"]))
+    action("focus-window", "--id", str(wid))
+    if not state["windows"]:
+        state["workspace"] = None
+    save_state(state)
+
+
+def list_hidden(as_json):
+    state = load_state()
+    alive = {w["id"]: w for w in (niri("windows") or [])}
+    rows = [{"id": i, "app_id": alive[i].get("app_id"), "title": alive[i].get("title")}
+            for i in state["windows"] if i in alive]
+    if as_json:
+        print(json.dumps(rows))
+    else:
+        for r in rows:
+            print("%s\t%s\t%s" % (r["id"], r["app_id"] or "", r["title"] or ""))
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "status"
+    if cmd in ("float", "tile"):
+        set_mode(cmd)
+    elif cmd == "toggle":
+        set_mode("tile" if current_mode() == "float" else "float")
+    elif cmd == "status":
+        print(current_mode())
+    elif cmd == "minimize":
+        minimize()
+    elif cmd == "restore":
+        restore()
+    elif cmd == "list":
+        list_hidden("--json" in argv)
+    elif cmd == "write" and len(argv) == 4 and argv[2] in ("float", "tile"):
+        write_atomic(argv[3], render(argv[2]))
+    else:
+        print(__doc__.strip())
+        return 0 if cmd in ("help", "-h", "--help") else 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

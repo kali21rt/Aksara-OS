@@ -1,0 +1,14 @@
+// Written by aksara-windows: window mode and minimize. Change it with
+//   aksara-windows float | tile | toggle    (or Super+Alt+F)
+// mode: tile
+
+// Apps draw their own title bars, so windows can be dragged and resized
+// from the top and the edges.
+prefer-no-csd false
+
+binds {
+    Mod+X hotkey-overlay-title="Hide the window (minimize)" { spawn "aksara-windows" "minimize"; }
+    Mod+Shift+X hotkey-overlay-title="Bring back the last hidden window" { spawn "aksara-windows" "restore"; }
+    Mod+Shift+V hotkey-overlay-title="Float or tile this window" { toggle-window-floating; }
+    Mod+Alt+F hotkey-overlay-title="All windows: floating or tiling" { spawn "aksara-windows" "toggle"; }
+}

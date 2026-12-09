@@ -39,6 +39,8 @@ version (from `VERSION`) into the six places that show it.
 | What the installer does after copying | `includes.chroot/usr/local/sbin/aksara-post-install`, `aksara-apply-desktop` |
 | Desktop chooser (Niri, i3) | `includes.chroot/etc/calamares/modules/packagechooser_desktop.conf`, `includes.chroot/usr/local/lib/calamares/modules/aksaradesktop/` |
 | Services on at boot | hooks `5260-aksara-services`, `5290-aksara-trim-services` |
+| Swap in RAM (zram) | `includes.chroot/etc/init.d/aksara-zram`, `includes.chroot/etc/sysctl.d/90-aksara-zram.conf`, hook `5295` |
+| Floating windows, minimize | `includes.chroot/usr/local/bin/aksara-windows`, `includes.chroot/etc/skel/.config/niri/aksara/windows.kdl` |
 | Screen, keyboard and mouse for niri (elogind) | hook `5280-aksara-seat` |
 | Flatpak apps and icons in the launcher | hook `5270-aksara-flatpak-dirs`, the Flatpak lines in `aksara-niri-session` |
 | X11 apps on niri | hook `5240-aksara-apps`, `package-lists/aksara-x11.list.chroot` |
@@ -54,8 +56,8 @@ version (from `VERSION`) into the six places that show it.
 pakem (bar, launcher, settings, Edit mode, niri config) has its own repository and
 comes in as a tarball (`aksara-niri-X.tar.gz`). `build.sh` unpacks it and hook
 `5200-aksara-pakem` installs it last. Its version and checksum are at the top of
-`build.sh`. One line is still added to pakem's niri config by `build.sh` (the audio
-start); it moves into pakem with its next release.
+`build.sh`. Two lines are still added to pakem's niri config by `build.sh` (the audio
+start and the windows include); they move into pakem with its next release.
 
 ## Things `build.sh` makes on every build (not in git)
 

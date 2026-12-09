@@ -98,12 +98,15 @@ bash "$P/scripts/check-skel.sh" "$STAGE" >> logs/pakem-stage.log 2>&1 \
   || { tail -20 logs/pakem-stage.log; stop "pakem's check-skel.sh failed"; }
 install -D -m755 cache-pakem/bin/matugen "$INC/usr/local/bin/matugen"
 install -D -m755 "$P/scripts/measure-memory.sh" "$INC/usr/local/bin/aksara-measure-memory"
-# A line the OS needs in pakem's niri config. It belongs in pakem itself; until a
-# pakem release has it, it is added here (skipped once pakem has it).
+# Two lines the OS needs in pakem's niri config. They belong in pakem itself; until a
+# pakem release has them, they are added here (skipped once pakem has them).
 NCFG=$STAGE/etc/skel/.config/niri/config.kdl
 grep -q 'spawn-at-startup "aksara-audio-start"' "$NCFG" \
   || perl -0pi -e 's/^(spawn-at-startup "aksara-bar"\n)/$1spawn-at-startup "aksara-audio-start"\n/m' "$NCFG"
+grep -q 'include "aksara/windows.kdl"' "$NCFG" \
+  || printf '\n// Aksara OS: window mode and minimize (aksara-windows float|tile)\ninclude "aksara/windows.kdl"\n' >> "$NCFG"
 grep -q 'spawn-at-startup "aksara-audio-start"' "$NCFG" || stop "could not add the audio start to pakem's niri config"
+grep -q 'include "aksara/windows.kdl"' "$NCFG" || stop "could not add the windows include to pakem's niri config"
 grep -rq 'lxpolkit\|polkit-gnome' "$STAGE/etc/skel/.config/niri/" && stop "pakem's niri config starts a second polkit agent"
 echo "  staged pakem $PAKEM_VERSION ($(ls cache-pakem/bin | tr '\n' ' '))"
 

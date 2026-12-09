@@ -170,15 +170,22 @@ need "live autologin service is enabled" '[ -L "$R/etc/runlevels/default/aksara-
 need "no autologin baked into the image (live only)" '! ls "$R"/etc/lightdm/lightdm.conf.d/*autologin* 2>/dev/null | grep -q . && ! grep -qE "^autologin-user=" "$R/etc/lightdm/lightdm.conf" 2>/dev/null'
 # --- END POLISH CHECKS ---
 
-echo "-- 0.98 checks (each was a real bug) --"
+echo "-- 0.98/0.99 checks (each was a real bug or a new part) --"
 need "installer: first user is in the sudo group" 'grep -qE "^\s*-\s*sudo\s*$" "$R/etc/calamares/modules/users.conf"'
+need "installed systems drop the live session (post-install)" 'grep -q "aksara-live-autologin" "$R/usr/local/sbin/aksara-post-install" && sh -n "$R/usr/local/sbin/aksara-post-install"'
 need "seatd absent, niri uses elogind" '! chroot "$R" dpkg-query -W -f="\${Status}" seatd 2>/dev/null | grep -q "install ok installed" && grep -q LIBSEAT_BACKEND "$R/usr/local/bin/aksara-niri-session"'
 need "niri waits for the graphics card" 'grep -q "display free after" "$R/usr/local/bin/aksara-niri-session"'
 need "audio start checks the PipeWire sockets" 'grep -q "pipewire-0" "$R/usr/local/bin/aksara-audio-start"'
 need "Budgie rescue desktop installed" 'chroot "$R" dpkg-query -W -f="\${Status}" budgie-desktop 2>/dev/null | grep -q "install ok installed"'
 need "power-profiles-daemon absent" '! chroot "$R" dpkg-query -W -f="\${Status}" power-profiles-daemon 2>/dev/null | grep -q "install ok installed"'
+need "zram swap on at boot" '[ -L "$R/etc/runlevels/boot/aksara-zram" ] && [ -f "$R/etc/sysctl.d/90-aksara-zram.conf" ]'
+need "trim: two text consoles (F1, F2)" '[ "$(grep -cE "^[1-6]:[0-9]+:respawn:.*getty" "$R/etc/inittab")" -eq 2 ]'
+need "trim: modemmanager removed" '! chroot "$R" dpkg-query -W -f="\${Status}" modemmanager 2>/dev/null | grep -q "install ok installed"'
 need "SysRq on" 'grep -q "kernel.sysrq = 1" "$R/etc/sysctl.d/90-aksara-sysrq.conf"'
+need "aksara-windows installed" 'chroot "$R" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" /usr/local/bin/aksara-windows && [ -x "$R/usr/local/bin/aksara-windows" ]'
+need "niri config includes aksara/windows.kdl once" '[ "$(grep -c "include \"aksara/windows.kdl\"" "$R/etc/skel/.config/niri/config.kdl")" -eq 1 ] && [ -f "$R/etc/skel/.config/niri/aksara/windows.kdl" ]'
 need "niri config starts the audio" 'grep -q "spawn-at-startup \"aksara-audio-start\"" "$R/etc/skel/.config/niri/config.kdl"'
+need "~/Pictures/Wallpapers for new users" '[ -d "$R/etc/skel/Pictures/Wallpapers" ]'
 need "Flatpak menu and icon folders" '[ -d "$R/var/lib/flatpak/exports/share/applications" ] && [ -d "$R/var/lib/flatpak/exports/share/icons/hicolor" ]'
 need "X11 apps: xwayland-satellite and Xwayland" 'chroot "$R" sh -c "command -v xwayland-satellite && command -v Xwayland" >/dev/null'
 need "apt checks signatures (all false)" '! chroot "$R" apt-config dump 2>/dev/null | grep -iE "AllowUnauthenticated|AllowInsecureRepositories|AllowDowngradeToInsecure" | grep -qi "true"'

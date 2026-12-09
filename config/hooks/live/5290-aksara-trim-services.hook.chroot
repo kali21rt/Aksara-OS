@@ -1,11 +1,38 @@
 #!/bin/sh
-# Aksara OS: a desktop needs no mobile-modem manager, network service discovery or rsync
-# server at boot. SysRq fully on, so Alt+PrtSc+R/E/I/S/U/B always works on a frozen screen.
-for s in ModemManager modemmanager avahi-daemon rsync; do
+# --- Aksara OS trim (shared by the image hook and the update script) ---
+# Services a desktop does not need at boot. Measured on a ThinkCentre M710q: each is small,
+# together they cost RAM, boot time and wakeups.
+#   ModemManager  mobile (3G/4G USB) modems; NetworkManager starts it over D-Bus anyway
+#   avahi, rsync  network service discovery, an rsync server
+#   uuidd         a UUID daemon; programs make UUIDs without it
+#   bootlogd      writes the boot messages to a file nobody reads
+for s in ModemManager modemmanager avahi-daemon rsync uuidd bootlogs stop-bootlogd; do
     for lvl in boot default; do
-        [ -e "/etc/runlevels/$lvl/$s" ] && rc-update del "$s" "$lvl" >/dev/null 2>&1 && echo "trim: $s off"
+        if [ -e "/etc/runlevels/$lvl/$s" ]; then
+            rc-update del "$s" "$lvl" >/dev/null 2>&1 && echo "trim: $s off"
+        fi
     done
 done
+for s in bootlogd stop-bootlogd-single; do
+    if [ -e "/etc/runlevels/sysinit/$s" ]; then
+        rc-update del "$s" sysinit >/dev/null 2>&1 && echo "trim: $s off"
+    fi
+done
+# ModemManager is removed (only it: a phone shared over USB does not need it)
+if dpkg-query -W -f='${Status}' modemmanager 2>/dev/null | grep -q 'install ok'; then
+    OTHERS=$(apt-get -s purge modemmanager 2>/dev/null | sed -n 's/^\(Purg\|Remv\) \([^ ]*\).*/\2/p' | grep -vx modemmanager || true)
+    if [ -z "$OTHERS" ]; then
+        apt-get purge -y modemmanager >/dev/null 2>&1 && echo "trim: modemmanager removed"
+    else
+        echo "trim: keeping modemmanager (removing it would also remove: $OTHERS)"
+    fi
+fi
+# two text consoles are enough: Ctrl+Alt+F1 and F2 (F2 stays for emergencies)
+if [ -f /etc/inittab ] && grep -qE '^[3-6]:[0-9]+:respawn:.*getty' /etc/inittab; then
+    sed -i -E 's/^([3-6]:[0-9]+:respawn:.*getty.*)$/#\1/' /etc/inittab && echo "trim: text consoles on F1 and F2 only"
+fi
+# SysRq fully on, so Alt+PrtSc+R/E/I/S/U/B always works on a frozen screen
 mkdir -p /etc/sysctl.d
 echo 'kernel.sysrq = 1' > /etc/sysctl.d/90-aksara-sysrq.conf
+# --- end of the shared trim ---
 echo "trim: done (SysRq on)"
