@@ -22,8 +22,8 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 WS=$PWD
 
 # ---------------------------------------------------------------- settings
-PAKEM_VERSION=0.9.10
-PAKEM_MD5=2c881e018dcb119caa861d1545ed1b46
+PAKEM_VERSION=0.9.11
+PAKEM_MD5=c6ab52c7a37c1a537280b868f708fb73
 NIRI_VERSION=v26.04          # niri release built from source
 MATUGEN_VERSION=4.1.0
 TARBALL=${1:-$HOME/Downloads/aksara-niri-$PAKEM_VERSION.tar.gz}
