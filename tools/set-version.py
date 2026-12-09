@@ -39,6 +39,8 @@ def main():
             (r'(?m)^(PRETTY_NAME=)".*"$', '"Aksara OS %s"' % long_, 1),
             (r'(?m)^(VERSION=)".*"$', '"%s"' % long_, 1),
             (r'(?m)^(VERSION_ID=)".*"$', '"%s"' % short, 1),
+            (r'(?m)^(VARIANT=)".*"$', '"%s"' % (tag.title() or "Release"), 1),
+            (r'(?m)^(VARIANT_ID=).*$', (re.sub(r"[^a-z0-9]+", "-", tag.lower()) or "release"), 1),
             (r"(?m)^(printf 'Aksara OS %s \\\\n \\\\l\\n\\n' )'.*'( > /etc/issue)$", None, 1),
             (r"(?m)^(printf 'Aksara OS %s\\n' )'.*'( > /etc/issue\.net)$", None, 1),
         ]),
