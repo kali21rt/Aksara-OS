@@ -19,6 +19,7 @@ update usr/local/bin/*
 update usr/local/sbin/aksara-plymouth-quit
 add    usr/local/bin/aksara-windows
 add    usr/local/bin/nala
+add    usr/local/bin/aksara-i3-theme usr/local/bin/aksara-i3-compositor
 add    usr/local/sbin/aksara-system-update
 
 # swap in RAM (zram)

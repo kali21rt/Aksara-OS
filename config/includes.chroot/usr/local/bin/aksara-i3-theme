@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""aksara-i3-theme: give i3 the same wallpaper and colors as the Aksara desktop on niri.
+
+  aksara-i3-theme          draw the wallpaper, write the colors, reload i3 if they changed
+  aksara-i3-theme pick     choose a wallpaper (rofi); the colors follow it, on niri too
+
+The wallpaper and the palette come from aksara-palette (pakem): the one picked in niri
+is the one i3 shows, and the colors are the ones matugen made from it
+(~/.config/aksara-palette/colors.json). Without them, i3 keeps the Kayon colors.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+COLORS = CFG / "aksara-palette" / "colors.json"
+I3_COLORS = CFG / "i3" / "aksara-colors.conf"
+ROFI_COLORS = CFG / "rofi" / "aksara-colors.rasi"
+BGDIR = Path("/usr/share/backgrounds/aksara")
+
+
+def out(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def wallpaper():
+    if shutil.which("aksara-palette"):
+        p = out(["aksara-palette", "wallpaper", "get"])
+        if p and Path(p).is_file():
+            return Path(p)
+    for name in ("default.jpg", "default.jpeg", "default.png"):
+        if (BGDIR / name).is_file():
+            return BGDIR / name
+    return None
+
+
+def write_if_changed(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return False
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
+def apply_colors():
+    try:
+        c = json.loads(COLORS.read_text(encoding="utf-8"))
+        accent, bg, panel = c["primary"], c["surface"], c["surface_container"]
+        text, muted = c["on_surface"], c["outline"]
+    except (OSError, ValueError, KeyError):
+        return False        # no palette yet: the Kayon colors in ~/.config/i3/config stay
+    i3 = ("# written by aksara-i3-theme from the Aksara palette (matugen); do not edit\n"
+          "set $accent %s\nset $bg %s\nset $panel %s\nset $text %s\nset $muted %s\n"
+          % (accent, bg, panel, text, muted))
+    rofi = ("/* written by aksara-i3-theme from the Aksara palette (matugen); do not edit */\n"
+            "* { bg: %scc; panel: %s; text: %s; muted: %s; accent: %s; on-accent: %s; }\n"
+            % (bg, panel, text, muted, accent, c.get("on_primary", bg)))
+    changed = write_if_changed(I3_COLORS, i3)
+    write_if_changed(ROFI_COLORS, rofi)
+    return changed
+
+
+def draw(path):
+    if path and shutil.which("feh"):
+        subprocess.run(["feh", "--no-fehbg", "--bg-fill", str(path)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def pick():
+    if not shutil.which("aksara-palette"):
+        sys.exit("aksara-i3-theme: aksara-palette is not installed")
+    try:
+        items = json.loads(out(["aksara-palette", "list", "--json"]) or "[]")
+    except ValueError:
+        items = []
+    paths = []
+    for it in items:
+        p = it.get("path") if isinstance(it, dict) else it
+        if p and Path(p).is_file():
+            paths.append(p)
+    if not paths:
+        sys.exit("aksara-i3-theme: no wallpapers found (put pictures in ~/Pictures/Wallpapers)")
+    names = "\n".join(Path(p).name for p in paths)
+    r = subprocess.run(["rofi", "-dmenu", "-i", "-p", "Wallpaper"], input=names,
+                       capture_output=True, text=True)
+    choice = r.stdout.strip()
+    for p in paths:
+        if Path(p).name == choice:
+            subprocess.run(["aksara-palette", "wallpaper", "set", p])
+            break
+    else:
+        return
+    main([])
+
+
+def main(argv):
+    if argv[:1] == ["pick"]:
+        pick()
+        return
+    draw(wallpaper())
+    if apply_colors() and shutil.which("i3-msg"):
+        subprocess.run(["i3-msg", "-q", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -2,7 +2,8 @@
 # Windows open floating and can go anywhere: drag them by the title bar, or hold Super
 # and drag (left button moves, right button resizes). Super+T puts one in the tiling
 # layout and back. Super+X hides a window (minimize), Super+Shift+X brings it back.
-# The look: picom (~/.config/picom/picom.conf) rounds the corners, draws the shadows
+# The wallpaper and colors are the ones picked on niri (aksara-i3-theme); Super+W picks
+# another. The look: picom (~/.config/picom/picom.conf) rounds the corners, draws the shadows
 # and animates windows; rofi (~/.config/rofi) is the launcher.
 set $mod Mod4
 font pango:Plus Jakarta Sans 10
@@ -18,6 +19,9 @@ set $panel  #241d17
 set $text   #d8ccb4
 set $muted  #6b5646
 set $alert  #b5533c
+# the colors of the Aksara palette (matugen, from the wallpaper), when there is one:
+# aksara-i3-theme writes this file; without a palette it holds the Kayon colors above
+include ~/.config/i3/aksara-colors.conf
 
 # ---------------------------------------------------------------- windows
 # every new window floats; title bars on floating windows, a thin line on tiled ones
@@ -47,6 +51,7 @@ bindsym $mod+Return exec aksara-terminal
 bindsym $mod+d exec rofi -show drun
 bindsym $mod+Tab exec rofi -show window
 bindsym $mod+e exec thunar
+bindsym $mod+w exec aksara-i3-theme pick
 bindsym $mod+b exec firefox-esr
 bindsym $mod+q kill
 bindsym $mod+f fullscreen toggle
@@ -90,7 +95,7 @@ exec --no-startup-id aksara-audio-start
 exec --no-startup-id aksara-i3-compositor
 exec --no-startup-id dunst
 exec --no-startup-id nm-applet
-exec --no-startup-id sh -c 'feh --bg-fill "$(ls /usr/share/backgrounds/aksara/default.* | head -n 1)"'
+exec --no-startup-id aksara-i3-theme
 exec --no-startup-id aksara-sound login
 exec --no-startup-id aksara-sound-watch
 exec --no-startup-id aksara-live-installer

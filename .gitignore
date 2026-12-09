@@ -44,3 +44,4 @@ binary.modified_timestamps
 # Python caches
 __pycache__/
 *.pyc
+/AKSARA-OS-CODE.txt

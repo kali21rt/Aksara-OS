@@ -1,13 +1,16 @@
-/* Aksara OS: rofi theme, earthy colors (accent follows nothing; edit here) */
+/* Aksara OS: rofi theme. The Kayon colors below; aksara-colors.rasi (from the
+   wallpaper's palette, written by aksara-i3-theme) replaces them when there is one. */
 * {
     bg: #17130fe6;
     panel: #241d17;
     text: #d8ccb4;
     muted: #6b5646;
     accent: #b49c62;
+    on-accent: #17130f;
     background-color: transparent;
     text-color: @text;
 }
+@import "~/.config/rofi/aksara-colors.rasi"
 window {
     width: 560px;
     border: 2px;
@@ -28,6 +31,6 @@ prompt { text-color: @accent; }
 entry { placeholder: "Search"; placeholder-color: @muted; }
 listview { lines: 8; spacing: 4px; scrollbar: false; }
 element { padding: 8px 10px; border-radius: 8px; spacing: 10px; }
-element selected { background-color: @accent; text-color: #17130f; }
+element selected { background-color: @accent; text-color: @on-accent; }
 element-icon { size: 22px; }
 element-text { text-color: inherit; vertical-align: 0.5; }
