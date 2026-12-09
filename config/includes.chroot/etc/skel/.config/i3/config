@@ -98,6 +98,7 @@ exec --no-startup-id nm-applet
 exec --no-startup-id aksara-i3-theme
 exec --no-startup-id aksara-sound login
 exec --no-startup-id aksara-sound-watch
+exec --no-startup-id aksara-update-notify
 exec --no-startup-id aksara-live-installer
 
 # ---------------------------------------------------------------- bar

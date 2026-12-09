@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+# Aksara OS: earlyoom. When the RAM and the swap (zram) are both nearly full, close the
+# biggest app instead of letting the screen freeze. Browsers and chat apps go first;
+# the desktop itself (niri, the bar, Xorg, i3, the login screen, the sound) never does.
+description="Close the biggest app before the memory runs out (earlyoom)"
+command=/usr/bin/earlyoom
+command_args="-m 4 -s 10 -r 0 --prefer '(^|/)(firefox-esr|Web Content|Isolated Web Co|chromium|vesktop|electron|spotify)$' --avoid '(^|/)(init|openrc|niri|quickshell|Xorg|Xwayland|xwayland-satell|i3|picom|lightdm|pipewire|wireplumber|pipewire-pulse|sshd)$'"
+command_background=yes
+pidfile=/run/aksara-earlyoom.pid
+
+depend() {
+	after localmount aksara-zram
+}

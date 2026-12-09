@@ -176,6 +176,8 @@ need "Cinnamon session present" '[ -f "$R/usr/share/xsessions/cinnamon.desktop" 
 need "nala installed, aksara uses it, nala fetch blocked" 'chroot "$R" dpkg-query -W -f="\${Status}" nala 2>/dev/null | grep -q "install ok installed" && grep -q have_nala "$R/usr/local/bin/aksara" && grep -q "fetch)" "$R/usr/local/bin/nala"'
 need "aksara-system-update installed (updates for installed systems)" '[ -x "$R/usr/local/sbin/aksara-system-update" ] && chroot "$R" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" /usr/local/sbin/aksara-system-update'
 need "aksara update runs the system updater" 'grep -q "aksara-system-update apply" "$R/usr/local/bin/aksara"'
+need "aksara report installed" '[ -x "$R/usr/local/bin/aksara-report" ] && grep -q "aksara-report" "$R/usr/local/bin/aksara" && sh -n "$R/usr/local/bin/aksara-report"'
+need "update notification starts with niri, i3, XFCE and Cinnamon" 'grep -q aksara-update-notify "$R/usr/local/bin/aksara-niri-session" && grep -q aksara-update-notify "$R/etc/skel/.config/i3/config" && [ -f "$R/etc/xdg/autostart/aksara-update-notify.desktop" ]'
 need "i3: floating by default, minimize to the scratchpad" 'grep -q "^for_window \[all\] floating enable" "$R/etc/skel/.config/i3/config" && grep -q "move scratchpad" "$R/etc/skel/.config/i3/config"'
 need "i3: picom installed with the Aksara config" 'chroot "$R" dpkg-query -W -f="\${Status}" picom 2>/dev/null | grep -q "install ok installed" && grep -q "^animations" "$R/etc/skel/.config/picom/picom.conf" && [ -x "$R/usr/local/bin/aksara-i3-compositor" ]'
 need "i3: the config is valid (i3 -C)" 'chroot "$R" i3 -C -c /etc/skel/.config/i3/config'
@@ -220,6 +222,8 @@ need "Budgie absent (XFCE is the rescue desktop)" '! chroot "$R" dpkg-query -W -
 need "installer keeps XFCE whatever desktop is chosen" '! grep -q "purge_set \$XFCE_PKGS" "$R/usr/local/sbin/aksara-apply-desktop"'
 need "power-profiles-daemon absent" '! chroot "$R" dpkg-query -W -f="\${Status}" power-profiles-daemon 2>/dev/null | grep -q "install ok installed"'
 need "zram swap on at boot" '[ -L "$R/etc/runlevels/boot/aksara-zram" ] && [ -f "$R/etc/sysctl.d/90-aksara-zram.conf" ]'
+need "earlyoom at boot (aksara-earlyoom, not the Debian script)" '[ -L "$R/etc/runlevels/default/aksara-earlyoom" ] && [ ! -e "$R/etc/runlevels/default/earlyoom" ] && [ -x "$R/usr/bin/earlyoom" ]'
+need "Firefox memory settings, site isolation untouched" 'grep -q "dom.ipc.processCount" "$R/etc/firefox-esr/aksara-memory.js" && ! grep -qi "^pref(\"fission" "$R/etc/firefox-esr/aksara-memory.js"'
 need "trim: two text consoles (F1, F2)" '[ "$(grep -cE "^[1-6]:[0-9]+:respawn:.*getty" "$R/etc/inittab")" -eq 2 ]'
 need "trim: modemmanager removed" '! chroot "$R" dpkg-query -W -f="\${Status}" modemmanager 2>/dev/null | grep -q "install ok installed"'
 need "SysRq on" 'grep -q "kernel.sysrq = 1" "$R/etc/sysctl.d/90-aksara-sysrq.conf"'
@@ -232,7 +236,7 @@ need "X11 apps: xwayland-satellite and Xwayland" 'chroot "$R" sh -c "command -v 
 need "apt checks signatures (all false)" '! chroot "$R" apt-config dump 2>/dev/null | grep -iE "AllowUnauthenticated|AllowInsecureRepositories|AllowDowngradeToInsecure" | grep -qi "true"'
 need "Devuan security repository" 'cat "$R"/etc/apt/sources.list "$R"/etc/apt/sources.list.d/*.list 2>/dev/null | grep -q excalibur-security'
 case "$BL" in
-  *grub*) need "boot menu: two safe mode (i3) entries" '[ "$(grep -c "aksara.session=i3" /work/binary/boot/grub/grub.cfg)" -eq 2 ]' ;;
+  *grub*) need "boot menu: Niri, i3, XFCE, Cinnamon and safe graphics" 'g=/work/binary/boot/grub/grub.cfg; grep -q "aksara.session=xfce" $g && grep -q "aksara.session=cinnamon" $g && grep -q "nomodeset aksara.session=i3" $g && grep -q "Aksara OS: Niri" $g' ;;
 esac
 if [ "$MISS" -gt 0 ]; then
   echo "If 'build hooks ran' FAILED, hooks were not executed: mv config/hooks/normal/*.hook.chroot config/hooks/live/"

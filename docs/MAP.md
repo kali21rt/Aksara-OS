@@ -40,6 +40,8 @@ version (from `VERSION`) into the six places that show it.
 | What the installer does after copying | `includes.chroot/usr/local/sbin/aksara-post-install`, `aksara-apply-desktop` |
 | Desktop chooser (Niri, i3) | `includes.chroot/etc/calamares/modules/packagechooser_desktop.conf`, `includes.chroot/usr/local/lib/calamares/modules/aksaradesktop/` |
 | Services on at boot | hooks `5260-aksara-services`, `5290-aksara-trim-services` |
+| Full RAM: close the biggest app (earlyoom) | `includes.chroot/etc/init.d/aksara-earlyoom`, hook `5297` |
+| Firefox memory settings | `includes.chroot/etc/firefox-esr/aksara-memory.js` |
 | Swap in RAM (zram) | `includes.chroot/etc/init.d/aksara-zram`, `includes.chroot/etc/sysctl.d/90-aksara-zram.conf`, hook `5295` |
 | Floating windows, minimize | `includes.chroot/usr/local/bin/aksara-windows`, `includes.chroot/etc/skel/.config/niri/aksara/windows.kdl` |
 | Screen, keyboard and mouse for niri (elogind) | hook `5280-aksara-seat` |
@@ -48,6 +50,8 @@ version (from `VERSION`) into the six places that show it.
 | X11 apps on niri | hook `5240-aksara-apps`, `package-lists/aksara-x11.list.chroot` |
 | apt signature checks | hook `9990-aksara-apt-secure` |
 | Updates on installed systems | `includes.chroot/usr/local/sbin/aksara-system-update`, `config/update.list`; `aksara update` runs it |
+| Bug report file | `includes.chroot/usr/local/bin/aksara-report` (`aksara report`) |
+| "New version" notification | `includes.chroot/usr/local/bin/aksara-update-notify` |
 | Version shown somewhere is wrong | `VERSION`, then `python3 tools/set-version.py` |
 | Boot splash | `includes.chroot/usr/share/plymouth/themes/aksara-kayon/`, hook `0900-plymouth` |
 | GRUB look | `includes.chroot/boot/grub/themes/aksara/`, made by `tools/make-grub-theme.py` |

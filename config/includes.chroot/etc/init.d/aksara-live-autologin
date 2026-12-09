@@ -21,11 +21,11 @@ start() {
 	mkdir -p /etc/lightdm/lightdm.conf.d
 	printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$live_user" \
 		> /etc/lightdm/lightdm.conf.d/40-aksara-live-autologin.conf
-	# safe mode from the boot menu: aksara.session=i3 (written last, so it wins over 99-*)
+	# the desktop picked in the boot menu: aksara.session=... (written last, so it wins over 99-*)
 	session=""
 	for arg in $(cat /proc/cmdline); do
 		case "$arg" in
-			aksara.session=niri|aksara.session=i3) session="${arg#*=}" ;;
+			aksara.session=niri|aksara.session=i3|aksara.session=xfce|aksara.session=cinnamon) session="${arg#*=}" ;;
 		esac
 	done
 	if [ -n "$session" ]; then

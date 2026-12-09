@@ -29,6 +29,7 @@ Commands:
   sound [on|off|test|vol N]  Interface sounds
   pasaran [args]          Show the Javanese weton (aksara-pasaran)
   translit <text>         Latin to Javanese script (aksara-translit)
+  report                  Write a bug report file (logs, hardware; private details hidden)
   version                 Show build information
   help                    Show this help
 USAGE
@@ -181,6 +182,7 @@ case "${1:-help}" in
   sound)      shift; cmd_sound "$@" ;;
   pasaran)    shift; exec aksara-pasaran "$@" ;;
   translit)   shift; exec aksara-translit "$@" ;;
+  report)     shift; exec aksara-report "$@" ;;
   version)    cmd_version ;;
   help|-h|--help) usage ;;
   *) echo "aksara: unknown command '$1'" >&2; usage >&2; exit 2 ;;

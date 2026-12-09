@@ -1,0 +1,64 @@
+#!/bin/sh
+# aksara-report: everything needed for a bug report in one text file, to send on
+# Discord or GitHub. Run it after the problem happened (no restart in between).
+#   aksara report            write ~/aksara-report-DATE.txt
+# Left out or hidden: passwords, Wi-Fi names, network addresses, MAC addresses, your
+# user and computer names. Read the file before sending it if you want to be sure.
+OUT="$HOME/aksara-report-$(date +%Y%m%d-%H%M).txt"
+TMP=$(mktemp) || exit 1
+trap 'rm -f "$TMP"' EXIT
+
+sec() { printf '\n===== %s\n' "$1" >> "$TMP"; }
+run() { sec "$*"; sh -c "$*" >> "$TMP" 2>&1 || printf '(exit %s)\n' "$?" >> "$TMP"; }
+tailf() { [ -r "$2" ] && { sec "last $1 lines of $2"; tail -n "$1" "$2" >> "$TMP"; }; }
+
+echo "aksara report: collecting (a few seconds)..."
+printf 'Aksara OS bug report, %s\n' "$(date '+%F %T %z')" > "$TMP"
+run "cat /etc/aksara-build-id"
+run "grep -E '^(PRETTY_NAME|VERSION_ID|VARIANT)=' /usr/lib/os-release"
+run "cat ~/.config/quickshell/aksara/VERSION 2>/dev/null || echo no pakem"
+run "uname -r"
+run "echo session: \$XDG_SESSION_DESKTOP \$DESKTOP_SESSION type: \$XDG_SESSION_TYPE"
+run "lscpu | grep -E 'Model name|^CPU\\(s\\)'"
+run "lspci -k | grep -A3 -Ei 'vga|3d|display|audio|network'"
+run "free -m"
+run "swapon --show"
+run "df -h / /home 2>/dev/null"
+run "rc-status --all 2>/dev/null | grep -Ev 'started|^Runlevel' | head -40"
+run "ps -eo pid,rss,pcpu,comm --sort=-rss | head -15"
+run "pactl info 2>/dev/null | grep -E 'Server Name|Default Sink|Default Source'; ls \$XDG_RUNTIME_DIR 2>/dev/null | grep -E 'pipewire|pulse'"
+run "nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null"
+run "dpkg-query -W -f='\${Package} \${Version}\\n' niri quickshell firefox-esr calamares i3-wm xfce4-session cinnamon picom 2>/dev/null"
+run "cat /var/lib/aksara-system-update/state.json 2>/dev/null || echo no system update yet"
+tailf 120 "$HOME/.cache/aksara-niri-session.log"
+tailf 80 "$HOME/.xsession-errors"
+tailf 60 /var/log/lightdm/lightdm.log
+tailf 60 /var/log/lightdm/x-0.log
+tailf 40 /var/log/Xorg.0.log
+if sudo -n true 2>/dev/null || { echo "aksara report: the kernel log needs your password (Ctrl+C skips it)"; sudo -v; }; then
+    sec "kernel messages: errors and warnings"
+    sudo dmesg --level=err,warn 2>/dev/null | tail -n 80 >> "$TMP"
+fi
+
+# hide private details: names, addresses, Wi-Fi names, passwords
+host=$(hostname 2>/dev/null)
+ssids=$(nmcli -t -f NAME connection show 2>/dev/null | grep -v '^lo$')
+cp "$TMP" "$TMP.raw"
+sed -E \
+    -e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/xx:xx:xx:xx:xx:xx/g' \
+    -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/x.x.x.x/g' \
+    -e 's/\b([0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b/xxxx::xxxx/g' \
+    -e 's/(psk|password|passwd|secret)[=: ]+[^ ]+/\1=hidden/Ig' \
+    "$TMP.raw" > "$TMP"
+rm -f "$TMP.raw"
+[ -n "$USER" ] && sed -i "s/\b$USER\b/user/g" "$TMP"
+[ -n "$host" ] && sed -i "s/\b$host\b/computer/g" "$TMP"
+printf '%s\n' "$ssids" | while IFS= read -r s; do
+    [ -n "$s" ] || continue
+    esc=$(printf '%s' "$s" | sed 's/[][\.*^$/&]/\\&/g')
+    sed -i "s/$esc/wifi-name/g" "$TMP"
+done
+mv "$TMP" "$OUT"
+trap - EXIT
+echo "aksara report: $OUT ($(wc -l < "$OUT") lines)"
+echo "Send this file with a short note: what you did, what you expected, what happened."

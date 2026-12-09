@@ -34,21 +34,33 @@ terminal_output gfxterm
 set theme=/boot/grub/aksara-theme/theme.txt
 export theme
 
-menuentry "Aksara OS (Live)" --class aksara {
+# one live entry per desktop (the live session starts the one picked); the
+# troubleshooting entries sit in a submenu so the main menu stays short
+menuentry "Aksara OS: Niri" --class aksara {
     $LIN
     $INI
 }
-menuentry "Aksara OS (Live, safe mode: i3)" --class aksara {
+menuentry "Aksara OS: i3" --class aksara {
     $LIN aksara.session=i3
     $INI
 }
-menuentry "Aksara OS (Live, safe graphics: i3, nomodeset)" --class aksara {
-    $LIN nomodeset aksara.session=i3
+menuentry "Aksara OS: XFCE" --class aksara {
+    $LIN aksara.session=xfce
     $INI
 }
-menuentry "Aksara OS (Live, load into RAM)" --class aksara {
-    $LIN toram
+menuentry "Aksara OS: Cinnamon" --class aksara {
+    $LIN aksara.session=cinnamon
     $INI
+}
+submenu "More options" --class aksara {
+    menuentry "Safe graphics (i3, nomodeset)" --class aksara {
+        $LIN nomodeset aksara.session=i3
+        $INI
+    }
+    menuentry "Load into RAM (Niri)" --class aksara {
+        $LIN toram
+        $INI
+    }
 }
 EOF
 echo "aksara-grub: themed live menu written"

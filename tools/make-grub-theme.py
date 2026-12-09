@@ -210,7 +210,7 @@ terminal-font: "@FONT16@"
     left = 50%-190
     top = 41%
     width = 380
-    height = 150
+    height = 196
     item_font = "@FONT16@"
     item_color = "#7f6c52"
     selected_item_font = "@FONT16@"

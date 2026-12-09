@@ -57,6 +57,9 @@ stop_session_children() {
     pkill -u "$(id -u)" -f 'wl-paste --type' 2>/dev/null
 }
 
+# a notification when a newer Aksara OS is out (once a day, it only reads)
+command -v aksara-update-notify >/dev/null 2>&1 && aksara-update-notify >/dev/null 2>&1 &
+
 tries=0
 while :; do
     tries=$((tries + 1))

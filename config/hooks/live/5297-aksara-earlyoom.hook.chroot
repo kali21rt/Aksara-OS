@@ -1,0 +1,10 @@
+#!/bin/sh
+# Aksara OS: start earlyoom at boot through Aksara's OpenRC service (the Debian
+# package's own init script is turned off so it never runs twice).
+set -e
+[ -x /usr/bin/earlyoom ] || { echo "earlyoom: not installed, skipped"; exit 0; }
+for lvl in boot default; do
+    [ -e "/etc/runlevels/$lvl/earlyoom" ] && rc-update del earlyoom "$lvl" >/dev/null 2>&1 || true
+done
+rc-update add aksara-earlyoom default >/dev/null 2>&1 || true
+echo "earlyoom: aksara-earlyoom in the default runlevel"

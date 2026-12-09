@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Aksara OS update notification
+Comment=Once a day, tells you when a newer Aksara OS is out
+Exec=aksara-update-notify
+NoDisplay=true
+OnlyShowIn=XFCE;X-Cinnamon;
+X-GNOME-Autostart-enabled=true

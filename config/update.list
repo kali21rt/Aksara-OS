@@ -20,6 +20,8 @@ update usr/local/sbin/aksara-plymouth-quit
 add    usr/local/bin/aksara-windows
 add    usr/local/bin/nala
 add    usr/local/bin/aksara-i3-theme usr/local/bin/aksara-i3-compositor
+add    usr/local/bin/aksara-report usr/local/bin/aksara-update-notify
+add    etc/xdg/autostart/aksara-update-notify.desktop
 add    usr/local/sbin/aksara-system-update
 
 # swap in RAM (zram)
@@ -27,6 +29,15 @@ add    etc/init.d/aksara-zram
 add    etc/sysctl.d/90-aksara-zram.conf
 hook   5295-aksara-zram.hook.chroot
 start  aksara-zram
+
+# close the biggest app before the memory runs out (earlyoom)
+add    etc/init.d/aksara-earlyoom
+install earlyoom
+hook   5297-aksara-earlyoom.hook.chroot
+start  aksara-earlyoom
+
+# Firefox uses less memory
+add    etc/firefox-esr/aksara-memory.js
 
 # new folder for new users' wallpapers
 add    etc/skel/Pictures/Wallpapers/README.txt

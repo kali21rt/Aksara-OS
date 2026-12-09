@@ -33,6 +33,8 @@ xdg-user-dirs-gtk
 i3
 i3status
 picom
+# closes the biggest app before the memory runs out (aksara-earlyoom)
+earlyoom
 i3lock
 rofi
 feh

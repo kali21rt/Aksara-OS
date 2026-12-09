@@ -1,0 +1,31 @@
+#!/bin/sh
+# aksara-update-notify: once a day, ask GitHub whether a newer Aksara OS is out and
+# show a notification ("Aksara OS 1.1 is out. Run: aksara update"). Started with every
+# desktop; it only reads, never installs. Off: touch ~/.config/aksara/no-update-notify
+[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/aksara/no-update-notify" ] && exit 0
+[ -x /usr/local/sbin/aksara-system-update ] || exit 0
+command -v notify-send >/dev/null 2>&1 || exit 0
+grep -qw boot=live /proc/cmdline && exit 0        # not in the live session
+# one per user: a new login replaces the one left from an earlier session
+for p in $(pgrep -u "$(id -u)" -f '^(/usr)?/bin/sh [^ ]*/aksara-update-notify$'); do
+    [ "$p" = "$$" ] || kill "$p" 2>/dev/null
+done
+
+STAMP="${XDG_CACHE_HOME:-$HOME/.cache}/aksara/update-check"
+mkdir -p "$(dirname "$STAMP")"
+sleep 90                                         # let the desktop and the network settle
+while true; do
+    if [ ! -f "$STAMP" ] || [ -n "$(find "$STAMP" -mmin +1440 2>/dev/null)" ]; then
+        res=$(/usr/local/sbin/aksara-system-update check 2>/dev/null)
+        case "$res" in
+            update*)
+                ver=$(printf '%s' "$res" | sed -n 's/^update \([^ ]*\).*/\1/p')
+                notify-send -a "Aksara OS" -i system-software-update \
+                    "Aksara OS $ver is out" "Open a terminal and run: aksara update"
+                touch "$STAMP" ;;
+            up\ to\ date*) touch "$STAMP" ;;
+            *) : ;;                                # no internet: try again later
+        esac
+    fi
+    sleep 21600                                    # look again in 6 hours
+done
