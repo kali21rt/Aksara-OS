@@ -17,6 +17,24 @@ die() {
 echo "== Aksara OS build start: $(date) =="
 rm -f /work/*.iso /work/*.iso.sha256            # never leave a stale ISO behind
 
+# DNS: the container gets the host's name servers. On 9 Dec they stopped answering
+# mid-build ("wget: unable to resolve host address" for every package) while the host
+# itself still resolved. Keep the host's first server, add two public ones behind it
+# as fallbacks, and wait for names to resolve before each long step.
+{ grep -m1 '^nameserver' /etc/resolv.conf 2>/dev/null
+  echo "nameserver 1.1.1.1"; echo "nameserver 8.8.8.8"
+  echo "options timeout:2 attempts:3"; } > /tmp/resolv.conf && cat /tmp/resolv.conf > /etc/resolv.conf
+echo "dns: $(grep '^nameserver' /etc/resolv.conf | awk '{print $2}' | tr '\n' ' ')"
+wait_dns() {
+  local i
+  for i in $(seq 1 12); do
+    getent hosts pkgmaster.devuan.org >/dev/null && getent hosts deb.debian.org >/dev/null && return 0
+    echo "dns: names do not resolve yet, waiting ($i/12)"; sleep 10
+  done
+  return 1
+}
+wait_dns || die "no DNS in the container: pkgmaster.devuan.org does not resolve (check the internet connection)"
+
 apt-get update || die "apt update"
 apt-get install -y live-build debootstrap curl ca-certificates xorriso squashfs-tools \
   syslinux syslinux-common isolinux grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools \
@@ -31,10 +49,23 @@ KDEB="$(curl -fsSL "$KURL" | grep -o 'devuan-keyring_[^"<>]*_all\.deb' | sort -u
 curl -fsSL -o /tmp/devuan-keyring.deb "${KURL}${KDEB}" || die "keyring download"
 dpkg -i /tmp/devuan-keyring.deb || die "keyring install"
 
-lb clean --purge || true
-rm -rf /work/.build /work/chroot /work/binary         # no stale stages
-lb config --debootstrap-options "--variant=minbase" || die "lb config"
-lb build  || die "lb build (look for 'E:' or 'Unable to locate package' in the log)"
+# lb build, once more from clean when it failed on the network (a download or a name
+# that did not resolve); any other failure stops at once
+for try in 1 2; do
+  lb clean --purge || true
+  rm -rf /work/.build /work/chroot /work/binary       # no stale stages
+  lb config --debootstrap-options "--variant=minbase" || die "lb config"
+  MARK=$(wc -l < "$LOG")
+  lb build && break
+  NET=$(tail -n +"$MARK" "$LOG" | grep -cE "unable to resolve host|Couldn't download|Failed to fetch|Temporary failure resolving|Could not resolve")
+  if [ "$try" -eq 1 ] && [ "$NET" -gt 0 ]; then
+    echo; echo "== lb build failed on the network ($NET lines); waiting 60 s and building again from clean =="
+    sleep 60
+    wait_dns || die "no DNS in the container: pkgmaster.devuan.org does not resolve (check the internet connection)"
+    continue
+  fi
+  die "lb build (look for 'E:' or 'Unable to locate package' in the log)"
+done
 
 # ---------------------------------------------------------------- verification
 echo; echo "== VERIFICATION =="
