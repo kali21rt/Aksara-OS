@@ -216,6 +216,16 @@ Thank you for reading all of this, and for trying an OS I made. Sorry for the bu
 still there: this is a step on the way to the full version. I hope you enjoy it. And once
 more (yes, once more), thank you very much :)
 
+## Building it yourself
+
+On a Linux machine with Podman, and the pakem tarball named at the top of `build.sh`:
+
+```bash
+git clone https://github.com/kali21rt/Aksara-OS && cd Aksara-OS && bash build.sh
+```
+
+The OS is the `config/` folder; [docs/MAP.md](docs/MAP.md) says which file does what.
+
 ## Credits and licenses
 
 - Base system: [Devuan](https://www.devuan.org/) and [Debian](https://www.debian.org/)

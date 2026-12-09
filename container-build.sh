@@ -1,5 +1,5 @@
 #!/bin/bash
-# container-build.sh: ISO build + verification (runs inside the Debian 12 container)
+# container-build.sh: ISO build + verification (run by build.sh inside a Debian 13 container)
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
 cd /work
@@ -39,7 +39,9 @@ lb build  || die "lb build (look for 'E:' or 'Unable to locate package' in the l
 # ---------------------------------------------------------------- verification
 echo; echo "== VERIFICATION =="
 R=/work/chroot
-MODE=$(cat /work/.build-mode 2>/dev/null || echo xfce)
+MODE=niri
+VER=$(sed -n 1p /work/VERSION)
+VERL=$(sed -n 2p /work/VERSION)
 BL=$(sed -n 's/.*--bootloaders "\([^"]*\)".*/\1/p' /work/auto/config | head -n 1)
 MISS=0
 chk()  { if [ -e "$R/$1" ]; then echo "  OK     $1"; else echo "  MISSING $1"; MISS=$((MISS+1)); fi; }
@@ -56,10 +58,10 @@ chk etc/skel/.config/waybar/aksara-theme.css
 chk etc/skel/.config/waybar/aksara-accent.css
 chk usr/bin/flatpak
 chk usr/bin/waybar
-need "build hooks ran (VERSION_ID in os-release)" "grep -q '^VERSION_ID=\"0.98\"' $R/etc/os-release"
+need "build hooks ran (VERSION_ID $VER in os-release)" "grep -q '^VERSION_ID=\"$VER\"' $R/etc/os-release"
 need "os-release parses cleanly" "[ -z \"\$(chroot $R sh -c '. /etc/os-release' 2>&1)\" ]"
 need "os-release ID=aksara" "chroot $R sh -c '. /etc/os-release; test \"\$ID\" = aksara'"
-need "branding: Aksara OS 0.98" "grep -q 'Aksara OS 0.98' $R/etc/calamares/branding/aksara/branding.desc"
+need "branding: Aksara OS $VERL" "grep -qF 'Aksara OS $VERL' $R/etc/calamares/branding/aksara/branding.desc"
 need "branding: welcomeStyleCalamares=true" "grep -q 'welcomeStyleCalamares: true' $R/etc/calamares/branding/aksara/branding.desc"
 need "session LightDM = $MODE" "grep -q '^user-session=$MODE' $R/etc/lightdm/lightdm.conf.d/50-aksara-default-session.conf"
 need "LightDM does not restrict sessions" "! grep -rEqs '^(allowed|hidden)-sessions' $R/etc/lightdm"
@@ -167,6 +169,23 @@ need "live autologin service is installed" '[ -x "$R/etc/init.d/aksara-live-auto
 need "live autologin service is enabled" '[ -L "$R/etc/runlevels/default/aksara-live-autologin" ]'
 need "no autologin baked into the image (live only)" '! ls "$R"/etc/lightdm/lightdm.conf.d/*autologin* 2>/dev/null | grep -q . && ! grep -qE "^autologin-user=" "$R/etc/lightdm/lightdm.conf" 2>/dev/null'
 # --- END POLISH CHECKS ---
+
+echo "-- 0.98 checks (each was a real bug) --"
+need "installer: first user is in the sudo group" 'grep -qE "^\s*-\s*sudo\s*$" "$R/etc/calamares/modules/users.conf"'
+need "seatd absent, niri uses elogind" '! chroot "$R" dpkg-query -W -f="\${Status}" seatd 2>/dev/null | grep -q "install ok installed" && grep -q LIBSEAT_BACKEND "$R/usr/local/bin/aksara-niri-session"'
+need "niri waits for the graphics card" 'grep -q "display free after" "$R/usr/local/bin/aksara-niri-session"'
+need "audio start checks the PipeWire sockets" 'grep -q "pipewire-0" "$R/usr/local/bin/aksara-audio-start"'
+need "Budgie rescue desktop installed" 'chroot "$R" dpkg-query -W -f="\${Status}" budgie-desktop 2>/dev/null | grep -q "install ok installed"'
+need "power-profiles-daemon absent" '! chroot "$R" dpkg-query -W -f="\${Status}" power-profiles-daemon 2>/dev/null | grep -q "install ok installed"'
+need "SysRq on" 'grep -q "kernel.sysrq = 1" "$R/etc/sysctl.d/90-aksara-sysrq.conf"'
+need "niri config starts the audio" 'grep -q "spawn-at-startup \"aksara-audio-start\"" "$R/etc/skel/.config/niri/config.kdl"'
+need "Flatpak menu and icon folders" '[ -d "$R/var/lib/flatpak/exports/share/applications" ] && [ -d "$R/var/lib/flatpak/exports/share/icons/hicolor" ]'
+need "X11 apps: xwayland-satellite and Xwayland" 'chroot "$R" sh -c "command -v xwayland-satellite && command -v Xwayland" >/dev/null'
+need "apt checks signatures (all false)" '! chroot "$R" apt-config dump 2>/dev/null | grep -iE "AllowUnauthenticated|AllowInsecureRepositories|AllowDowngradeToInsecure" | grep -qi "true"'
+need "Devuan security repository" 'cat "$R"/etc/apt/sources.list "$R"/etc/apt/sources.list.d/*.list 2>/dev/null | grep -q excalibur-security'
+case "$BL" in
+  *grub*) need "boot menu: two safe mode (i3) entries" '[ "$(grep -c "aksara.session=i3" /work/binary/boot/grub/grub.cfg)" -eq 2 ]' ;;
+esac
 if [ "$MISS" -gt 0 ]; then
   echo "If 'build hooks ran' FAILED, hooks were not executed: mv config/hooks/normal/*.hook.chroot config/hooks/live/"
   die "rootfs verification: $MISS item(s) failed"

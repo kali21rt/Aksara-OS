@@ -1,4 +1,4 @@
-# Build output and caches (made again by build-iso.sh / build.sh)
+# Build output and caches (made again by build.sh)
 /chroot/
 /binary/
 /.build/
@@ -22,7 +22,9 @@
 # pakem: unpacked tarball and its staged copy (pakem has its own repository)
 /pakem/
 /config/includes.chroot/usr/share/aksara-pakem/
-# Programs built or copied by build-iso.sh
+# Built or copied by build.sh on every build (not edited by hand)
+/config/includes.chroot/etc/aksara-build-id
+/config/includes.chroot/usr/lib/x86_64-linux-gnu/libdisplay-info*
 /config/includes.chroot/usr/local/bin/matugen
 /config/includes.chroot/usr/local/bin/xwayland-satellite
 /config/includes.chroot/usr/local/bin/aksara-measure-memory
@@ -38,3 +40,6 @@
 *.packages
 chroot.packages.*
 binary.modified_timestamps
+# Python caches
+__pycache__/
+*.pyc
