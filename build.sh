@@ -22,8 +22,8 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 WS=$PWD
 
 # ---------------------------------------------------------------- settings
-PAKEM_VERSION=0.9.11
-PAKEM_MD5=c6ab52c7a37c1a537280b868f708fb73
+PAKEM_VERSION=0.9.12
+PAKEM_MD5=e329fef14d64b9e2aa1771c00a9b81c5
 NIRI_VERSION=v26.04          # niri release built from source
 MATUGEN_VERSION=4.1.0
 TARBALL=${1:-$HOME/Downloads/aksara-niri-$PAKEM_VERSION.tar.gz}
@@ -99,8 +99,8 @@ bash "$P/scripts/check-skel.sh" "$STAGE" >> logs/pakem-stage.log 2>&1 \
   || { tail -20 logs/pakem-stage.log; stop "pakem's check-skel.sh failed"; }
 install -D -m755 cache-pakem/bin/matugen "$INC/usr/local/bin/matugen"
 install -D -m755 "$P/scripts/measure-memory.sh" "$INC/usr/local/bin/aksara-measure-memory"
-# Two lines the OS needs in pakem's niri config. They belong in pakem itself; until a
-# pakem release has them, they are added here (skipped once pakem has them).
+# Two lines the OS needs in pakem's niri config: pakem has them since 0.9.12, so these
+# only act on an older tarball.
 NCFG=$STAGE/etc/skel/.config/niri/config.kdl
 grep -q 'spawn-at-startup "aksara-audio-start"' "$NCFG" \
   || perl -0pi -e 's/^(spawn-at-startup "aksara-bar"\n)/$1spawn-at-startup "aksara-audio-start"\n/m' "$NCFG"
