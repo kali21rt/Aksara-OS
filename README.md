@@ -93,8 +93,8 @@ Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
 - **`aksara` command**: `aksara search`, `aksara install`, `aksara remove`, `aksara update`
   for apt and Flathub in one place.
 - **Calamares installer** from the live session, with a choice between Niri and plain i3.
-- **A rescue desktop**: a plain Budgie session is always there at the login screen, for the
-  rare day when Niri or its fallback bar has a problem.
+- **A rescue desktop**: XFCE is always there at the login screen, whatever desktop you
+  installed, for the rare day when Niri or its fallback bar has a problem.
 - The kayon on the boot menu, the boot splash and the installer; a Javanese greeting with
   the pasaran day when you open a terminal.
 - Nothing goes to the internet unless you turn it on (weather, online lyrics).
@@ -154,13 +154,13 @@ It must print `aksara-os-0.98-amd64.iso: OK`.
 - Updates: Devuan packages update with `apt` (or `aksara update`) as usual, but Aksara's own
   parts (the desktop shell, session scripts) are not packages yet, so their fixes come with
   a new ISO for now. A package repository for them is planned for Aksara OS 1.
-- If Niri or its bar ever fails, log out, pick **Budgie** in the session menu of the login
-  screen (top corner), and log in: a plain Budgie desktop is kept as a rescue, so you can
-  still use the computer and send a bug report.
+- If Niri or its bar ever fails, log out, pick **XFCE** in the session menu of the login
+  screen (top corner), and log in: XFCE is kept as a rescue, so you can still use the
+  computer and send a bug report.
 - On slower computers Niri could start before the login screen had let go of the graphics
   card, and the screen stayed black. 0.98 waits for it and tries again (fixed and tested on a
   ThinkCentre M710q). If the desktop still does not appear, use **Aksara OS (Live, safe mode:
-  i3)** in the boot menu or log in to Budgie, and please open an issue with your graphics
+  i3)** in the boot menu or log in to XFCE, and please open an issue with your graphics
   card.
 
 ## Reporting a bug

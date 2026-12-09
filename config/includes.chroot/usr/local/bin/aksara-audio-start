@@ -1,6 +1,6 @@
 #!/bin/sh
 # Start the PipeWire stack in sessions without systemd user services (idempotent).
-# A stack left over from an earlier session (for example Budgie, then log out and log in
+# A stack left over from an earlier session (for example XFCE, then log out and log in
 # to Niri) can outlive its sockets: elogind empties XDG_RUNTIME_DIR at logout. Then apps
 # and the shell find no sound device ("None found"), so stop it and start it again.
 [ -n "$XDG_RUNTIME_DIR" ] || exit 0

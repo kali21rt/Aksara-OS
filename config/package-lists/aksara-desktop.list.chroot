@@ -79,6 +79,4 @@ firmware-amd-graphics
 intel-microcode
 amd64-microcode
 ristretto
-# rescue desktop: log in to Budgie when Niri or its bar has a problem
-budgie-desktop
 nala

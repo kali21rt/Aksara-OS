@@ -38,10 +38,8 @@ if [ "$choice" != i3 ]; then
   # shellcheck disable=SC2086
   purge_set $I3_PKGS
 fi
-if [ "$choice" != xfce ]; then
-  # shellcheck disable=SC2086
-  purge_set $XFCE_PKGS
-fi
+# XFCE always stays: it is the rescue desktop at the login screen when another desktop
+# (or its bar) has a problem. Choosing it only makes it the default session.
 if [ "$choice" != cinnamon ]; then
   # shellcheck disable=SC2086
   purge_set $CINNAMON_PKGS

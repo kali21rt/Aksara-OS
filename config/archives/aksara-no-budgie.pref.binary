@@ -1,0 +1,5 @@
+# Budgie came in only as a recommendation of other packages. Aksara OS 1 keeps XFCE as
+# the rescue desktop instead (always installed, whatever desktop is chosen).
+Package: budgie-desktop budgie-core
+Pin: release *
+Pin-Priority: -1
