@@ -17,7 +17,7 @@ Presentation {
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             color: "#d6be50"; font.pixelSize: 26
-            text: "Welcome to Aksara OS\n0.98 (beta)"
+            text: "Welcome to Aksara OS\n1 Merbabu"
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter

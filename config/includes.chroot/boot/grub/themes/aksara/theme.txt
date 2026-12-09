@@ -22,7 +22,7 @@ terminal-font: "@FONT16@"
     top = 34%
     width = 100%
     align = "center"
-    text = "0.98 (beta)"
+    text = "1 Merbabu"
     font = "@FONT16@"
     color = "#a8744a"
 }

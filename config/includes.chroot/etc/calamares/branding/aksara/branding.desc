@@ -4,10 +4,10 @@ componentName: aksara
 strings:
     productName:         Aksara OS
     shortProductName:    Aksara
-    version:             "0.98 (beta)"
-    shortVersion:        "0.98-beta"
-    versionedName:       "Aksara OS 0.98 (beta)"
-    shortVersionedName:  "Aksara 0.98-beta"
+    version:             "1 Merbabu"
+    shortVersion:        "1-Merbabu"
+    versionedName:       "Aksara OS 1 Merbabu"
+    shortVersionedName:  "Aksara 1-Merbabu"
     bootloaderEntryName: Aksara OS
     productUrl:          https://github.com/kali21rt/Aksara-OS
     supportUrl:          https://github.com/kali21rt/Aksara-OS/issues

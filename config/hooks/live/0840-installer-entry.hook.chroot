@@ -4,7 +4,7 @@ cat > /usr/share/applications/aksara-installer.desktop <<'D'
 Type=Application
 Name=Install Aksara OS
 GenericName=System Installer (Calamares)
-Comment=Install Aksara OS 0.98 (beta) with the Calamares installer
+Comment=Install Aksara OS 1 Merbabu with the Calamares installer
 Exec=aksara-installer
 Icon=aksara-installer
 Terminal=false

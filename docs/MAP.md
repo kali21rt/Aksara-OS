@@ -10,7 +10,7 @@ version (from `VERSION`) into the six places that show it.
 |---|---|
 | `build.sh` | the one script to run: builds the ISO |
 | `container-build.sh` | runs inside Podman (called by `build.sh`): live-build, then more than 100 checks on the result |
-| `VERSION` | the version, two lines (`0.99` and `0.99 (beta)`) |
+| `VERSION` | the version, two lines (`1` and `1 Merbabu`) |
 | `config/update.list` | what an installed system gets when it updates to this release |
 | `auto/config` | live-build settings: mirrors, bootloaders, boot parameters |
 | `config/` | the OS (below) |

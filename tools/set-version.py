@@ -2,8 +2,8 @@
 """set-version.py: write the version from VERSION into every place that shows it.
 
 VERSION (repo root) has two lines:
-    0.99            short, used for VERSION_ID and the ISO name
-    0.99 (beta)     long, shown to people
+    1               short, used for VERSION_ID and the ISO name
+    1 Merbabu       long, shown to people (or 0.98 (beta))
 
 Run by build.sh before every build; run it by hand after changing VERSION to see the
 result. Each field is found by its name, not by the old value, so running it twice
