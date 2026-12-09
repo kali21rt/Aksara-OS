@@ -1,0 +1,5 @@
+#!/bin/sh
+# Aksara OS: the battery charge limit ("aksara battery limit N") is set again at every
+# boot; without a limit the service does nothing.
+rc-update add aksara-battery default >/dev/null 2>&1 || true
+echo "battery: aksara-battery in the default runlevel"

@@ -21,6 +21,8 @@ add    usr/local/bin/aksara-windows
 add    usr/local/bin/nala
 add    usr/local/bin/aksara-i3-theme usr/local/bin/aksara-i3-compositor
 add    usr/local/bin/aksara-report usr/local/bin/aksara-update-notify
+add    usr/local/bin/aksara-doctor usr/local/bin/aksara-drivers usr/local/bin/aksara-battery
+add    usr/local/sbin/aksara-snapshot
 add    etc/xdg/autostart/aksara-update-notify.desktop
 add    usr/local/sbin/aksara-system-update
 
@@ -35,6 +37,14 @@ add    etc/init.d/aksara-earlyoom
 install earlyoom
 hook   5297-aksara-earlyoom.hook.chroot
 start  aksara-earlyoom
+
+# battery charge limit kept at every boot
+add    etc/init.d/aksara-battery
+hook   5298-aksara-battery.hook.chroot
+
+# snapshots before updates, Windows in the boot menu
+install timeshift
+add    etc/default/grub.d/aksara-os-prober.cfg
 
 # Firefox uses less memory
 add    etc/firefox-esr/aksara-memory.js

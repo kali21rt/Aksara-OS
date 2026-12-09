@@ -30,6 +30,10 @@ Commands:
   pasaran [args]          Show the Javanese weton (aksara-pasaran)
   translit <text>         Latin to Javanese script (aksara-translit)
   report                  Write a bug report file (logs, hardware; private details hidden)
+  doctor [--yes]          Check and fix the usual problems (sound, swap, network, apt...)
+  drivers [--yes]         Install drivers and firmware this computer still needs
+  battery limit N|off     Stop charging the laptop battery at N % (status: aksara battery)
+  snapshot <args>         System snapshots made before updates (list, restore, off, on)
   version                 Show build information
   help                    Show this help
 USAGE
@@ -64,6 +68,8 @@ cmd_update() {
       *) echo "aksara update: unknown option '$a'" >&2; return 2 ;;
     esac
   done
+  # a snapshot of the system first, so a bad update can be undone (aksara snapshot restore)
+  [ -x /usr/local/sbin/aksara-snapshot ] && as_root /usr/local/sbin/aksara-snapshot auto
   echo "== packages (Devuan)"
   if have_nala; then as_root nala upgrade -y || return 1
   else as_root apt update && as_root apt upgrade -y || return 1; fi
@@ -183,6 +189,10 @@ case "${1:-help}" in
   pasaran)    shift; exec aksara-pasaran "$@" ;;
   translit)   shift; exec aksara-translit "$@" ;;
   report)     shift; exec aksara-report "$@" ;;
+  doctor)     shift; exec aksara-doctor "$@" ;;
+  drivers)    shift; exec aksara-drivers "$@" ;;
+  battery)    shift; exec aksara-battery "$@" ;;
+  snapshot)   shift; as_root /usr/local/sbin/aksara-snapshot "$@"; exit $? ;;
   version)    cmd_version ;;
   help|-h|--help) usage ;;
   *) echo "aksara: unknown command '$1'" >&2; usage >&2; exit 2 ;;

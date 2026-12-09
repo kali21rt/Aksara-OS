@@ -35,6 +35,8 @@ i3status
 picom
 # closes the biggest app before the memory runs out (aksara-earlyoom)
 earlyoom
+# a snapshot of the system before each update (aksara-snapshot, ext4 rsync mode)
+timeshift
 i3lock
 rofi
 feh

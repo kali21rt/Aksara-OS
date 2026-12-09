@@ -1,0 +1,86 @@
+#!/bin/sh
+# aksara-snapshot: a picture of the system (not your home) before each update, with
+# Timeshift, so a bad update can be undone.
+#   sudo aksara-snapshot auto      what "aksara update" runs: one snapshot, keeps the last 3
+#   sudo aksara-snapshot create    a snapshot now
+#   sudo aksara-snapshot list      the snapshots
+#   sudo aksara-snapshot restore   choose one and put the system back (then restart)
+#   sudo aksara-snapshot off|on    no snapshots before updates / snapshots again
+# Works on ext4 too (Timeshift's rsync mode): the first snapshot copies the system once
+# (a few GB), the next ones only what changed. Skipped when the disk is too full.
+CONF=/etc/timeshift/timeshift.json
+OFF=/etc/aksara/no-snapshot
+KEEP=3
+TAG="aksara update"
+
+need_root() { [ "$(id -u)" -eq 0 ] || { echo "run it as root: sudo aksara-snapshot $*" >&2; exit 1; }; }
+have() { command -v timeshift >/dev/null 2>&1 || { echo "aksara-snapshot: timeshift is not installed (aksara install timeshift)"; exit 1; }; }
+
+setup() {   # first use: rsync mode on the disk that holds /, no schedule, home left out
+    [ -f "$CONF" ] && grep -q '"backup_device_uuid" *: *"[^"]' "$CONF" && return 0
+    dev=$(findmnt -no SOURCE /)
+    uuid=$(blkid -s UUID -o value "$dev" 2>/dev/null)
+    [ -n "$uuid" ] || { echo "aksara-snapshot: cannot find the disk of / ($dev)"; return 1; }
+    mkdir -p /etc/timeshift
+    cat > "$CONF" <<JSON
+{
+  "backup_device_uuid" : "$uuid",
+  "parent_device_uuid" : "",
+  "do_first_run" : "false",
+  "btrfs_mode" : "false",
+  "include_btrfs_home_for_backup" : "false",
+  "include_btrfs_home_for_restore" : "false",
+  "stop_cron_emails" : "true",
+  "schedule_monthly" : "false",
+  "schedule_weekly" : "false",
+  "schedule_daily" : "false",
+  "schedule_hourly" : "false",
+  "schedule_boot" : "false",
+  "count_monthly" : "2",
+  "count_weekly" : "3",
+  "count_daily" : "5",
+  "count_hourly" : "6",
+  "count_boot" : "5",
+  "exclude" : [ "/home/**", "/root/**", "/var/cache/apt/archives/**", "/var/lib/flatpak/**" ],
+  "exclude-apps" : []
+}
+JSON
+    echo "aksara-snapshot: Timeshift set up on $dev (rsync mode, your home is left out)"
+}
+
+room() {    # enough space? the first snapshot needs about what / uses, later ones little
+    used=$(df -P -k / | awk 'NR==2 {print $3}')
+    free=$(df -P -k / | awk 'NR==2 {print $4}')
+    if ls /timeshift/snapshots/* >/dev/null 2>&1; then want=2097152; else want=$((used + 2097152)); fi
+    [ "$free" -ge "$want" ]
+}
+
+create() {
+    room || { echo "aksara-snapshot: not enough free disk space for a snapshot, skipped"; return 0; }
+    timeshift --create --scripted --tags O --comments "$TAG" >/tmp/aksara-snapshot.log 2>&1 \
+        && echo "aksara-snapshot: snapshot made (sudo aksara-snapshot list)" \
+        || { echo "aksara-snapshot: Timeshift could not make a snapshot (see /tmp/aksara-snapshot.log)"; return 1; }
+}
+
+prune() {   # keep the last $KEEP snapshots made by aksara update
+    timeshift --list --scripted 2>/dev/null | awk -v t="$TAG" 'index($0, t) && $3 ~ /^[0-9][0-9][0-9][0-9]-/ {print $3}' \
+        | sort | head -n -"$KEEP" | while read -r s; do
+            timeshift --delete --snapshot "$s" --scripted >/dev/null 2>&1 && echo "aksara-snapshot: removed old snapshot $s"
+        done
+}
+
+case "${1:-}" in
+    auto)
+        need_root "$@"
+        [ -f "$OFF" ] && exit 0
+        grep -qw boot=live /proc/cmdline && exit 0
+        command -v timeshift >/dev/null 2>&1 || exit 0
+        echo "== snapshot of the system before the update"
+        setup && create && prune ;;
+    create)  need_root "$@"; have; setup && create ;;
+    list)    need_root "$@"; have; timeshift --list --scripted ;;
+    restore) need_root "$@"; have; echo "Pick a snapshot; the system is put back and the computer must restart."; timeshift --restore ;;
+    off)     need_root "$@"; mkdir -p /etc/aksara && touch "$OFF" && echo "no snapshots before updates (sudo aksara-snapshot on to turn them back on)" ;;
+    on)      need_root "$@"; rm -f "$OFF" && echo "a snapshot before every update" ;;
+    *)       sed -n '2,11p' "$0"; exit 2 ;;
+esac

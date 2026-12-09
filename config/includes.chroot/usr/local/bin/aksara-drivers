@@ -1,0 +1,84 @@
+#!/bin/sh
+# aksara-drivers: find hardware that needs a driver or firmware Aksara OS does not ship,
+# and offer to install it (from Devuan's non-free and contrib parts, needs internet).
+#   aksara drivers           show what this computer needs, then ask
+#   aksara drivers --yes     install without asking
+# Nothing is installed without your yes. The open drivers that already work (nouveau
+# for NVIDIA, the kernel's Wi-Fi drivers) stay as they are until you choose.
+YES=0; [ "${1:-}" = --yes ] && YES=1
+as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
+installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"; }
+available() { apt-cache policy "$1" 2>/dev/null | grep -q 'Candidate: [0-9]'; }
+PCI=$(lspci -nn 2>/dev/null)
+
+echo "Looking at this computer..."
+TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
+{
+    # NVIDIA graphics: the proprietary driver (nouveau works, but slower and without power saving)
+    if printf '%s\n' "$PCI" | grep -Ei 'vga|3d|display' | grep -q '\[10de:'; then
+        echo "nvidia-driver|NVIDIA graphics: NVIDIA's own driver (faster, better power saving)"
+        echo "linux-headers-amd64|  needed to build the NVIDIA driver for your kernel"
+    fi
+    # AMD graphics firmware
+    printf '%s\n' "$PCI" | grep -Ei 'vga|3d|display' | grep -q '\[1002:' \
+        && echo "firmware-amd-graphics|AMD graphics: firmware for the graphics card"
+    # Intel graphics firmware (newer chips load GuC/HuC/DMC files)
+    printf '%s\n' "$PCI" | grep -Ei 'vga|3d|display' | grep -q '\[8086:' \
+        && echo "firmware-intel-graphics|Intel graphics: firmware (power saving, video decoding)"
+    # Broadcom Wi-Fi
+    if printf '%s\n' "$PCI" | grep -Ei 'network|wireless' | grep -q '\[14e4:'; then
+        echo "firmware-brcm80211|Broadcom Wi-Fi: firmware"
+        echo "broadcom-sta-dkms|Broadcom Wi-Fi: Broadcom's own driver, for chips the open one does not run"
+    fi
+    # MediaTek Wi-Fi and Bluetooth
+    printf '%s\n' "$PCI" | grep -Ei 'network|wireless' | grep -q '\[14c3:' \
+        && echo "firmware-mediatek|MediaTek Wi-Fi: firmware"
+    # firmware the kernel asked for and did not find
+    { dmesg 2>/dev/null || sudo -n dmesg 2>/dev/null; } | sed -n 's/.*firmware: failed to load \([^ ]*\).*/\1/p; s/.*Direct firmware load for \([^ ]*\) failed.*/\1/p' \
+        | sort -u | while read -r f; do
+            case "$f" in
+                iwlwifi*|iwl-*)   echo "firmware-iwlwifi|Intel Wi-Fi: $f is missing" ;;
+                rtl*|rtw*)        echo "firmware-realtek|Realtek: $f is missing" ;;
+                brcm/*)           echo "firmware-brcm80211|Broadcom: $f is missing" ;;
+                amdgpu/*|radeon/*) echo "firmware-amd-graphics|AMD: $f is missing" ;;
+                i915/*|xe/*)      echo "firmware-intel-graphics|Intel graphics: $f is missing" ;;
+                mediatek/*|mt76*) echo "firmware-mediatek|MediaTek: $f is missing" ;;
+                ath*|qca/*)       echo "firmware-atheros|Qualcomm Atheros: $f is missing" ;;
+                *)                echo "firmware-misc-nonfree|$f is missing" ;;
+            esac
+        done
+} > "$TMP"
+
+echo
+sort -u -t'|' -k1,1 "$TMP" | while IFS='|' read -r pkg note; do
+    installed "$pkg" && continue
+    available "$pkg" || continue
+    echo "$pkg|$note"
+done > "$TMP.todo"
+if [ ! -s "$TMP.todo" ]; then
+    echo "Nothing to install: this computer has the drivers and firmware it needs."
+    rm -f "$TMP.todo"; exit 0
+fi
+echo "This computer would work better with:"
+while IFS='|' read -r pkg note; do printf '  %-26s %s\n' "$pkg" "$note"; done < "$TMP.todo"
+PKGS=$(cut -d'|' -f1 "$TMP.todo" | tr '\n' ' ')
+rm -f "$TMP.todo"
+echo
+if [ "$YES" -ne 1 ]; then
+    printf 'Install them now? It needs internet and a restart afterwards. [y/N] '
+    read -r a
+    case "$a" in y|Y|yes) ;; *) echo "Nothing installed."; exit 0 ;; esac
+fi
+as_root apt-get update -q || { echo "aksara drivers: no internet?"; exit 1; }
+# NVIDIA: older cards need an older driver series; nvidia-detect knows which one
+case " $PKGS " in *" nvidia-driver "*)
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q nvidia-detect >/dev/null 2>&1
+    rec=$(nvidia-detect 2>/dev/null | sed -n 's/^ *\(nvidia-[a-z0-9-]*driver\) *$/\1/p' | head -n 1)
+    if [ -n "$rec" ] && [ "$rec" != nvidia-driver ]; then
+        echo "nvidia-detect: this card needs $rec"
+        PKGS=$(echo " $PKGS " | sed "s/ nvidia-driver / $rec /")
+    fi ;;
+esac
+as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y $PKGS \
+    && echo "Done. Restart the computer to use the new drivers." \
+    || { echo "aksara drivers: the installation did not finish (see above)"; exit 1; }

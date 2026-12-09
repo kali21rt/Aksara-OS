@@ -1,0 +1,95 @@
+#!/bin/sh
+# aksara-doctor: check the usual things that break and fix them.
+#   aksara doctor          check, then ask before each fix
+#   aksara doctor --yes    fix without asking
+# What it looks at: sound (PipeWire), swap in RAM (zram), earlyoom, network, the package
+# system (apt), free disk space, services that crashed, and the last Niri start.
+# For a problem it cannot fix, "aksara report" makes a file to send.
+YES=0; [ "${1:-}" = --yes ] && YES=1
+as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
+ok()   { printf '  OK    %s\n' "$1"; }
+bad()  { printf '  FIX   %s\n' "$1"; }
+note() { printf '  NOTE  %s\n' "$1"; }
+ask()  {   # ask "question" -> 0 yes
+    [ "$YES" -eq 1 ] && return 0
+    printf '        %s [Y/n] ' "$1"; read -r a
+    case "$a" in n|N|no) return 1 ;; *) return 0 ;; esac
+}
+FIXED=0; LEFT=0
+done_fix() { if "$@"; then FIXED=$((FIXED + 1)); echo "        fixed"; else LEFT=$((LEFT + 1)); echo "        not fixed"; fi; }
+
+echo "Aksara doctor: checking..."
+
+# sound: PipeWire's sockets must exist in this session
+rt=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+if [ -S "$rt/pipewire-0" ] && [ -S "$rt/pulse/native" ]; then ok "sound (PipeWire)"
+else
+    bad "sound: PipeWire is not running in this session"
+    if command -v aksara-audio-start >/dev/null && ask "Start the sound again?"; then
+        done_fix sh -c 'aksara-audio-start >/dev/null 2>&1; sleep 2; [ -S "'"$rt"'/pipewire-0" ]'
+    else LEFT=$((LEFT + 1)); fi
+fi
+
+# swap in RAM
+if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram; then ok "swap in RAM (zram)"
+elif [ -x /etc/init.d/aksara-zram ]; then
+    bad "swap in RAM (zram) is off"
+    if ask "Turn it on?"; then done_fix as_root rc-service aksara-zram restart; else LEFT=$((LEFT + 1)); fi
+fi
+
+# earlyoom
+if [ -x /etc/init.d/aksara-earlyoom ]; then
+    if pgrep -x earlyoom >/dev/null; then ok "full-memory guard (earlyoom)"
+    else
+        bad "full-memory guard (earlyoom) is not running"
+        if ask "Start it?"; then done_fix as_root rc-service aksara-earlyoom restart; else LEFT=$((LEFT + 1)); fi
+    fi
+fi
+
+# network
+if pgrep -x NetworkManager >/dev/null; then ok "network service (NetworkManager)"
+else
+    bad "the network service is not running"
+    if ask "Start it?"; then done_fix as_root rc-service NetworkManager restart; else LEFT=$((LEFT + 1)); fi
+fi
+
+# packages: an interrupted install leaves dpkg half done
+if [ -z "$(dpkg --audit 2>/dev/null)" ] && apt-get check >/dev/null 2>&1; then ok "package system (apt)"
+else
+    bad "the package system has an unfinished install"
+    if ask "Finish it (dpkg --configure -a, apt-get -f install)?"; then
+        done_fix as_root sh -c 'dpkg --configure -a && DEBIAN_FRONTEND=noninteractive apt-get -f install -y'
+    else LEFT=$((LEFT + 1)); fi
+fi
+
+# disk space
+use=$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')
+if [ "${use:-0}" -lt 90 ]; then ok "disk space ($use % used)"
+else
+    bad "the disk is $use % full"
+    if ask "Clear the package cache and remove unused packages?"; then
+        done_fix as_root sh -c 'apt-get clean && DEBIAN_FRONTEND=noninteractive apt-get autoremove -y'
+    else LEFT=$((LEFT + 1)); fi
+fi
+
+# services that crashed
+crashed=$(rc-status --crashed 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+if [ -z "$crashed" ]; then ok "services"
+else
+    bad "services that crashed: $crashed"
+    if ask "Start them again?"; then
+        done_fix as_root sh -c "for s in $crashed; do rc-service \$s restart; done"
+    else LEFT=$((LEFT + 1)); fi
+fi
+
+# the last Niri start (reads only)
+log="$HOME/.cache/aksara-niri-session.log"
+if [ -f "$log" ]; then
+    n=$(tail -n 200 "$log" | grep -c 'error adding device')
+    if [ "$n" -gt 0 ]; then note "Niri could not open the graphics card $n time(s) at the last start; if the screen was black, use XFCE and send: aksara report"
+    else ok "last Niri start"; fi
+fi
+
+echo
+if [ "$LEFT" -eq 0 ]; then echo "Done: $FIXED fixed, nothing left."
+else echo "Done: $FIXED fixed, $LEFT left. Run \"aksara report\" and send the file on Discord or GitHub."; fi

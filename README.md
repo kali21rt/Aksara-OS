@@ -110,16 +110,22 @@ Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
 - **`aksara update` updates everything**: Devuan packages (through Nala), Aksara's own
   system files when a new release is out, and the desktop files in your home. Every file it
   replaces is backed up first; `sudo aksara-system-update rollback` puts them back. A
-  notification tells you once a day when a new Aksara OS is out.
+  notification tells you once a day when a new Aksara OS is out. Before each update a
+  snapshot of the system is made (Timeshift, your home is left out); `aksara snapshot
+  restore` undoes a bad update.
 - **Made for small computers**: swap in RAM (zram), and when the memory is nearly full the
   biggest app is closed instead of the screen freezing (earlyoom). Firefox is set to use
   less memory; its security settings are untouched. Unneeded services are off.
 - **Flatpak with Flathub** for newer apps, shown in the launcher like any other app.
 - **`aksara` command**: `aksara search`, `aksara install`, `aksara remove`, `aksara update`
   for apt and Flathub in one place; `aksara history` shows package changes and undoes one;
-  `aksara report` writes a bug report file.
+  `aksara report` writes a bug report file; `aksara doctor` checks and fixes the usual
+  problems (sound, swap, network, unfinished installs, crashed services); `aksara drivers`
+  installs the driver or firmware your hardware still needs (NVIDIA, Broadcom, AMD...);
+  `aksara battery limit 80` keeps a laptop battery from charging past 80 %.
 - **Calamares installer** from the live session, with a choice of Niri, i3, XFCE or
   Cinnamon.
+- **Dual boot**: Windows and other systems on the computer appear in the boot menu.
 - **A rescue desktop**: XFCE is always there at the login screen, whatever desktop you
   installed, for the rare day when Niri or its fallback bar has a problem.
 - The kayon on the boot menu, the boot splash and the installer; a Javanese greeting with

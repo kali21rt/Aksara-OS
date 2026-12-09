@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+# Aksara OS: set the battery charge limit kept with "aksara battery limit N" at boot.
+description="Battery charge limit (aksara battery)"
+
+depend() {
+	after localmount
+}
+
+start() {
+	[ -f /etc/aksara/battery.conf ] || return 0
+	ebegin "Setting the battery charge limit"
+	/usr/local/bin/aksara-battery --apply >/dev/null
+	eend 0
+}

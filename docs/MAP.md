@@ -51,6 +51,11 @@ version (from `VERSION`) into the six places that show it.
 | X11 apps on niri | hook `5240-aksara-apps`, `package-lists/aksara-x11.list.chroot` |
 | apt signature checks | hook `9990-aksara-apt-secure` |
 | Updates on installed systems | `includes.chroot/usr/local/sbin/aksara-system-update`, `config/update.list`; `aksara update` runs it |
+| Fix the usual problems | `includes.chroot/usr/local/bin/aksara-doctor` (`aksara doctor`) |
+| Drivers and firmware | `includes.chroot/usr/local/bin/aksara-drivers` (`aksara drivers`) |
+| Battery charge limit | `includes.chroot/usr/local/bin/aksara-battery`, `includes.chroot/etc/init.d/aksara-battery`, hook `5298` |
+| Snapshots before updates | `includes.chroot/usr/local/sbin/aksara-snapshot` (Timeshift) |
+| Windows in the boot menu | `includes.chroot/etc/default/grub.d/aksara-os-prober.cfg` |
 | Bug report file | `includes.chroot/usr/local/bin/aksara-report` (`aksara report`) |
 | "New version" notification | `includes.chroot/usr/local/bin/aksara-update-notify` |
 | Version shown somewhere is wrong | `VERSION`, then `python3 tools/set-version.py` |

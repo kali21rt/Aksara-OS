@@ -1,0 +1,48 @@
+#!/bin/sh
+# aksara-battery: stop charging the laptop battery at a limit, so it lasts more years.
+#   aksara battery limit 80     charge up to 80 % (and start again below 75 %)
+#   aksara battery off          charge to 100 % again
+#   aksara battery status       the limit now, and whether this laptop supports it
+# The limit is kept in /etc/aksara/battery.conf and set again at every boot
+# (aksara-battery service). Works on laptops whose battery offers
+# charge_control_end_threshold (ThinkPad, many ASUS, Dell, Lenovo IdeaPad, Huawei...).
+CONF=/etc/aksara/battery.conf
+bats() { for b in /sys/class/power_supply/BAT*; do [ -w "$b/charge_control_end_threshold" ] || [ -f "$b/charge_control_end_threshold" ] && echo "$b"; done; }
+as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
+
+apply() {   # apply LIMIT (100 = no limit)
+    lim=$1
+    found=0
+    for b in $(bats); do
+        found=1
+        start=$((lim - 5)); [ "$lim" -ge 100 ] && start=0
+        # start before end when lowering, end before start when raising (the kernel
+        # refuses start >= end)
+        [ -f "$b/charge_control_start_threshold" ] && echo "$start" > "$b/charge_control_start_threshold" 2>/dev/null
+        echo "$lim" > "$b/charge_control_end_threshold" 2>/dev/null
+        [ -f "$b/charge_control_start_threshold" ] && echo "$start" > "$b/charge_control_start_threshold" 2>/dev/null
+        echo "$(basename "$b"): charges up to $(cat "$b/charge_control_end_threshold") %"
+    done
+    [ "$found" -eq 1 ] || { echo "aksara battery: this computer has no battery charge limit"; return 1; }
+}
+
+case "${1:-status}" in
+    limit)
+        n=${2:-}
+        case "$n" in ''|*[!0-9]*) echo "usage: aksara battery limit 50..100" >&2; exit 2 ;; esac
+        [ "$n" -ge 50 ] && [ "$n" -le 100 ] || { echo "aksara battery: pick a limit from 50 to 100" >&2; exit 2; }
+        [ -n "$(bats)" ] || { echo "aksara battery: this computer has no battery charge limit"; exit 1; }
+        as_root sh -c "mkdir -p /etc/aksara && echo 'limit=$n' > $CONF" && as_root "$0" --apply ;;
+    off)
+        as_root sh -c "rm -f $CONF" && as_root "$0" --apply-full ;;
+    --apply)
+        lim=$(sed -n 's/^limit=\([0-9][0-9]*\)$/\1/p' "$CONF" 2>/dev/null)
+        [ -n "$lim" ] && apply "$lim" ;;
+    --apply-full)
+        apply 100 ;;
+    status)
+        if [ -z "$(bats)" ]; then echo "no battery charge limit on this computer"; exit 0; fi
+        for b in $(bats); do echo "$(basename "$b"): charges up to $(cat "$b/charge_control_end_threshold") %, now $(cat "$b/capacity" 2>/dev/null) %"; done
+        [ -f "$CONF" ] && echo "kept at every boot: $(cat "$CONF")" || echo "no limit kept (aksara battery limit 80 sets one)" ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
+esac
