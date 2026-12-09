@@ -14,7 +14,8 @@ version (from `VERSION`) into the six places that show it.
 | `config/update.list` | what an installed system gets when it updates to this release |
 | `auto/config` | live-build settings: mirrors, bootloaders, boot parameters |
 | `config/` | the OS (below) |
-| `tools/` | small helpers: `set-version.py`, the GRUB theme, sounds and logo makers |
+| `tools/` | small helpers: `set-version.py`, `release.sh` (publish a release), `all-code.py` (all code in one file to read), the GRUB theme, sounds and logo makers |
+| `docs/releases/` | release notes, one file per version |
 | `assets/`, `brand/` | logos |
 | `old/` | scripts from before 0.99, not used (see `old/README.md`) |
 

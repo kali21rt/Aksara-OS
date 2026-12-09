@@ -10,17 +10,20 @@
   a hobby distribution made by one person.
 </p>
 
-> **Status: 0.98 beta.** Aksara OS works on the machines it was tested on, but it is not
-> finished. Expect rough edges, and please report what you find (see [Reporting a bug](#reporting-a-bug)).
+> **Aksara OS 1 Merbabu**, the first full release. It works well on the machines it was
+> tested on; it is still made by one person, so please report what you find (see
+> [Reporting a bug](#reporting-a-bug)). Fixes now reach installed systems through
+> `aksara update`, without a new ISO.
 
 ![Aksara OS desktop](docs/screenshots/01-desktop.png)
 
 ## What it is
 
 - Based on **Devuan 6 Excalibur** (Debian 13 without systemd), with **OpenRC**.
-- The **Niri** scrolling Wayland compositor with **pakem**, its own desktop shell made with
-  Quickshell: bar, quick settings, launcher, Edit mode with desktop widgets, music player
-  with lyrics, lock screen, settings app.
+- Four desktops to choose from in the installer: **Niri** with **pakem**, Aksara's own
+  desktop shell made with Quickshell (bar, quick settings, launcher, Edit mode with desktop
+  widgets, music player with lyrics, lock screen, settings app); **i3** with floating,
+  animated windows in the same look; **XFCE**; and **Cinnamon**.
 - Colors follow the wallpaper (matugen), calm and never vibrant. The default wallpapers are
   my own photos.
 - Flatpak with Flathub for newer apps; apt with Devuan's security updates for the base system.
@@ -32,8 +35,9 @@ I want Aksara OS to be light and easy, and to show that you can use a tiling des
 good dotfiles without setting everything up yourself first. Niri gets a complete desktop
 out of the box: a bar, quick settings, a launcher, a settings app for screens, network,
 sound and accounts, and an Edit mode to change the look without touching a config file.
-The installer also offers a plain i3 session (X11) as a lighter choice. The themed i3,
-XFCE and Cinnamon come with Aksara OS 1.
+For older computers there is i3 (X11): its windows float and animate like on a modern
+desktop, and it takes the wallpaper and the colors you picked in Niri. XFCE and Cinnamon
+are there for anyone who prefers a classic desktop with a panel and a start menu.
 
 To be honest, it is not as light as it could be yet, because the shell is written in QML
 (Quickshell). Making it lighter is an ongoing goal.
@@ -81,18 +85,41 @@ Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
 - **Laptop care**: the screen locks before sleep, battery notices (and sleep at 3 %), a
   notice when the disk is almost full, flash drives open when plugged in, and Power saver,
   Balanced or Performance without a password.
+- **Windows**: Super+X hides a window (minimize) and Super+Shift+X brings it back;
+  `aksara-windows float` lets windows float freely with title bars, `aksara-windows tile`
+  goes back to Niri's scrolling layout.
 - **Light mode** turns off blur, sound bars and batik to use less memory.
 - **The bar always exists**: if the shell fails, a simple Waybar bar takes over with a
   button to try again.
+
+### The other desktops
+
+- **i3**: every window floats; drag it by the title bar or with Super, resize with Super and
+  the right mouse button, Super+T puts one in the tiling layout. Rounded corners, soft
+  shadows and open, close and move animations (picom). Super+X hides a window and
+  Super+Shift+X brings it back, Super+Tab switches windows, Super+W picks a wallpaper. The
+  wallpaper and the colors are the ones you picked in Niri.
+- **XFCE**: the classic light desktop. It is always kept at the login screen, whatever you
+  installed, as a rescue.
+- **Cinnamon**: a full desktop with a bottom panel and a start menu, close to Windows.
 
 ### The system
 
 - **Devuan 6 Excalibur** with **OpenRC**: no systemd. Security and point updates from
   Devuan; a notice on the bar when updates are ready.
+- **`aksara update` updates everything**: Devuan packages (through Nala), Aksara's own
+  system files when a new release is out, and the desktop files in your home. Every file it
+  replaces is backed up first; `sudo aksara-system-update rollback` puts them back. A
+  notification tells you once a day when a new Aksara OS is out.
+- **Made for small computers**: swap in RAM (zram), and when the memory is nearly full the
+  biggest app is closed instead of the screen freezing (earlyoom). Firefox is set to use
+  less memory; its security settings are untouched. Unneeded services are off.
 - **Flatpak with Flathub** for newer apps, shown in the launcher like any other app.
 - **`aksara` command**: `aksara search`, `aksara install`, `aksara remove`, `aksara update`
-  for apt and Flathub in one place.
-- **Calamares installer** from the live session, with a choice between Niri and plain i3.
+  for apt and Flathub in one place; `aksara history` shows package changes and undoes one;
+  `aksara report` writes a bug report file.
+- **Calamares installer** from the live session, with a choice of Niri, i3, XFCE or
+  Cinnamon.
 - **A rescue desktop**: XFCE is always there at the login screen, whatever desktop you
   installed, for the rare day when Niri or its fallback bar has a problem.
 - The kayon on the boot menu, the boot splash and the installer; a Javanese greeting with
@@ -110,29 +137,44 @@ Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
 | Super+Slash | keyboard guide (all shortcuts) |
 | Super+Alt+L | lock the screen |
 | Super+Q | close the window |
+| Super+X / Super+Shift+X | hide a window / bring it back |
 
 ## Download
 
-Download `aksara-os-0.98-amd64.iso` and `aksara-os-0.98-amd64.iso.sha256` from the
+Download `aksara-os-1-amd64.iso` and `aksara-os-1-amd64.iso.sha256` from the
 [Releases page](https://github.com/kali21rt/Aksara-OS/releases).
 
 Check the download (Linux), from the folder with both files:
 
 ```sh
-sha256sum -c aksara-os-0.98-amd64.iso.sha256
+sha256sum -c aksara-os-1-amd64.iso.sha256
 ```
 
-It must print `aksara-os-0.98-amd64.iso: OK`.
+It must print `aksara-os-1-amd64.iso: OK`.
 
 ## Trying and installing
 
 1. Write the ISO to a USB stick (4 GB or more) with Ventoy, Fedora Media Writer,
    balenaEtcher or Rufus (DD mode). This erases the stick.
 2. Boot from the stick. If it does not start, try turning Secure Boot off (it has not been
-   tested with Secure Boot yet). If the desktop does not appear, choose
-   **Aksara OS (Live, safe mode: i3)** in the boot menu.
-3. The live desktop starts. Look around; nothing is written to your disk.
-4. To install, click **Install Aksara OS** on the bar and follow the installer.
+   tested with Secure Boot yet).
+3. Pick a desktop in the boot menu: **Aksara OS: Niri**, **i3**, **XFCE** or **Cinnamon**.
+   If the screen stays black, open **More options** and choose **Safe graphics**.
+4. The live desktop starts. Look around; nothing is written to your disk.
+5. To install, click **Install Aksara OS** (on the bar, or in the app menu) and follow the
+   installer.
+
+## Updating from 0.98
+
+0.98 has no updater yet, so it needs one manual step. Download
+`aksara-system-update.tar.gz` and its `.sha256` from the release, then in that folder:
+
+```sh
+mkdir -p /tmp/au && tar xzf aksara-system-update.tar.gz -C /tmp/au && sudo python3 /tmp/au/aksara-system-update/root/usr/local/sbin/aksara-system-update apply --file aksara-system-update.tar.gz
+```
+
+Restart the computer when it is done. From then on, `aksara update` is enough. XFCE,
+Cinnamon and the new i3 look come with a fresh install.
 
 > **The installer can erase your disk.** Back up your files first, and read each page of
 > the installer before you continue.
@@ -144,31 +186,26 @@ It must print `aksara-os-0.98-amd64.iso: OK`.
 - At least 10 GB of disk space to install (20 GB or more is comfortable)
 - A graphics card with OpenGL support (Niri needs it)
 
-## Known issues in 0.98
+## Known issues in Aksara OS 1
 
 - Tested only on a ThinkPad L14 Gen 2 (Intel 11th gen), a ThinkCentre M710q (Intel 7th gen)
   and in QEMU so far.
 - Secure Boot has not been tested.
-- Desktops: Niri has the full Aksara desktop. i3 is included but plain (no Aksara look yet).
-  XFCE and Cinnamon are not in 0.98; they come with Aksara OS 1, together with the themed i3.
-- Updates: Devuan packages update with `apt` (or `aksara update`) as usual, but Aksara's own
-  parts (the desktop shell, session scripts) are not packages yet, so their fixes come with
-  a new ISO for now. A package repository for them is planned for Aksara OS 1.
+- The niri binary and the desktop shell's programs are not updated by `aksara update` yet;
+  their new versions come with a new ISO.
 - If Niri or its bar ever fails, log out, pick **XFCE** in the session menu of the login
   screen (top corner), and log in: XFCE is kept as a rescue, so you can still use the
   computer and send a bug report.
-- On slower computers Niri could start before the login screen had let go of the graphics
-  card, and the screen stayed black. 0.98 waits for it and tries again (fixed and tested on a
-  ThinkCentre M710q). If the desktop still does not appear, use **Aksara OS (Live, safe mode:
-  i3)** in the boot menu or log in to XFCE, and please open an issue with your graphics
-  card.
+- If the screen stays black on start, choose **More options > Safe graphics** in the boot
+  menu or log in to XFCE, and please open an issue with your graphics card.
 
 ## Reporting a bug
 
 Open an [issue](https://github.com/kali21rt/Aksara-OS/issues) and include:
 
 - your computer model,
-- the output of `cat /etc/aksara-build-id`,
+- the file from `aksara report` (it collects the versions, hardware and logs, and hides
+  addresses, passwords and Wi-Fi names),
 - what you did, what you expected, and what happened (a photo or screenshot helps;
   `aksara-screenshots` takes a set of them for you).
 
