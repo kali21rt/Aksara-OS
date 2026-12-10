@@ -110,7 +110,8 @@ Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
 - **`aksara update` updates everything**: Devuan packages (through Nala), Aksara's own
   system files when a new release is out, and the desktop files in your home. Every file it
   replaces is backed up first; `sudo aksara-system-update rollback` puts them back. A
-  notification tells you once a day when a new Aksara OS is out. Before each update a
+  notification tells you once a day when a new Aksara OS is out. Testers can follow beta
+  versions too: `sudo aksara-system-update channel beta`. Before each update a
   snapshot of the system is made (Timeshift, your home is left out); `aksara snapshot
   restore` undoes a bad update.
 - **Made for small computers**: swap in RAM (zram), and when the memory is nearly full the

@@ -5,6 +5,9 @@
 #      version, the ISO fits on GitHub, release notes exist (docs/releases/VERSION.md)
 #   2. merges the work branch into main (fast-forward only) and tags vVERSION
 #   3. creates the release with the ISO, the update file and their checksums
+# A beta (VERSION like 1.1-beta.1) is published as a pre-release from the work branch:
+# main is not touched, and only systems on the beta channel see it
+# (aksara-system-update channel beta).
 # Nothing is published before every check in step 1 passes.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
@@ -14,6 +17,7 @@ ISO=aksara-os-$VER-amd64.iso
 UPD=aksara-system-update.tar.gz
 NOTES=docs/releases/$VER.md
 TAG=v$VER
+BETA=0; case "$VER" in *-beta.*) BETA=1 ;; esac
 LIMIT=2147483648          # GitHub: every release file must be smaller than 2 GiB
 
 echo "##### 1. checks for Aksara OS $VERL"
@@ -34,21 +38,29 @@ gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 && stop "release $TAG alre
 case "$(git config user.email)" in *@users.noreply.github.com) ;; *) stop "the commit e-mail is not the GitHub noreply address";; esac
 echo "  OK   $ISO ($(( SIZE / 1048576 )) MiB, $(( (LIMIT - SIZE) / 1048576 )) MiB under the limit), $UPD, notes"
 echo "  build: $(cat chroot/etc/aksara-build-id)"
+[ "$BETA" -eq 1 ] && echo "  this is a BETA: a pre-release, main stays as it is"
 read -r -p "  Publish Aksara OS $VERL on $REPO? Type yes: " A
 [ "$A" = yes ] || stop "nothing published"
 
 echo "##### 2. main and the tag"
-if [ "$BRANCH" != main ]; then
+if [ "$BETA" -eq 1 ]; then
+  git tag -a "$TAG" -m "Aksara OS $VERL"
+  git push -q origin "$TAG"
+  echo "  OK   tag $TAG on $BRANCH (beta: main untouched)"
+elif [ "$BRANCH" != main ]; then
   git checkout -q main && git pull -q --ff-only origin main
   git merge -q --ff-only "$BRANCH" || stop "main has commits that $BRANCH does not; merge them into $BRANCH first"
 fi
-git tag -a "$TAG" -m "Aksara OS $VERL"
-git push -q origin main "$TAG"
-echo "  OK   main is at $(git log --oneline -1), tag $TAG"
+if [ "$BETA" -eq 0 ]; then
+  git tag -a "$TAG" -m "Aksara OS $VERL"
+  git push -q origin main "$TAG"
+  echo "  OK   main is at $(git log --oneline -1), tag $TAG"
+fi
 
 echo "##### 3. the release"
+if [ "$BETA" -eq 1 ]; then KIND=--prerelease; else KIND=--latest; fi
 gh release create "$TAG" "$ISO" "$ISO.sha256" "$UPD" "$UPD.sha256" --repo "$REPO" \
-  --title "Aksara OS $VERL" --notes-file "$NOTES" --latest
+  --title "Aksara OS $VERL" --notes-file "$NOTES" $KIND
 for f in "$ISO" "$UPD"; do
   UP=$(gh release view "$TAG" --repo "$REPO" --json assets --jq ".assets[] | select(.name == \"$f\") | .size")
   [ "$UP" = "$(stat -c %s "$f")" ] || stop "$f was not uploaded completely: delete the release and run again"

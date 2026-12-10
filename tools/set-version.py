@@ -20,8 +20,8 @@ INC = "config/includes.chroot"
 def read_version():
     lines = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().split("\n")
     short, long_ = lines[0].strip(), lines[1].strip()
-    if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", short):
-        sys.exit("VERSION: first line must be like 0.99, not %r" % short)
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)*(-beta\.[0-9]+)?", short):
+        sys.exit("VERSION: first line must be like 1.1 or 1.1-beta.1, not %r" % short)
     if not long_.startswith(short):
         sys.exit("VERSION: second line must start with %r, not %r" % (short, long_))
     return short, long_
@@ -31,7 +31,7 @@ def main():
     short, long_ = read_version()
     tag = long_[len(short):].strip(" ()")            # "beta", or "" for a release
     dashed = short + ("-" + tag if tag else "")      # 0.99-beta
-    under = short.replace(".", "_")                  # 0_99
+    under = short.replace(".", "_").replace("-", "_").upper()   # 1_1_BETA_1
 
     # (file, regex with one group for the part kept in front, new value, how many matches)
     rules = [
@@ -61,8 +61,8 @@ def main():
             (r'(?m)^(\s*text = )"[0-9][^"]*"$', '"%s"' % long_, 1),
         ]),
         ("auto/config", [
-            (r'(--iso-volume )"AKSARA_OS_[0-9_]+"', '"AKSARA_OS_%s"' % under, 1),
-            (r'(--image-name )"aksara-os-[0-9.]+"', '"aksara-os-%s"' % short, 1),
+            (r'(--iso-volume )"AKSARA_OS_[^"]+"', '"AKSARA_OS_%s"' % under, 1),
+            (r'(--image-name )"aksara-os-[^"]+"', '"aksara-os-%s"' % short, 1),
         ]),
     ]
 

@@ -6,7 +6,9 @@
   aksara-system-update apply --file F     use a downloaded release file (no internet needed)
   aksara-system-update apply --from DIR   use a checkout of the Aksara-OS repository
   aksara-system-update rollback           put back the files from before the last update
-  aksara-system-update status             version, repository, backups
+  aksara-system-update status             version, repository, channel, backups
+  aksara-system-update channel [stable|beta]   which releases to follow: stable (the
+                                          default) or beta too (test versions, for testers)
   aksara-system-update bundle DIR OUT     make the release file OUT from a checkout DIR
   --root DIR (with apply/rollback/status) works on a system mounted at DIR, for example
   from the live USB when the installed system does not start.
@@ -16,7 +18,7 @@ packages); the release file aksara-system-update.tar.gz on GitHub carries those 
 and its .sha256 next to it. Packages from Devuan update through apt (aksara update),
 the desktop files in each home through aksara-update (pakem).
 The repository: "repo = owner/name" in /etc/aksara/system-update.conf, else
-kali21rt/Aksara-OS.
+kali21rt/Aksara-OS; "channel = beta" there follows beta releases too.
 """
 import fnmatch
 import glob
@@ -63,24 +65,57 @@ def die(msg, code=1):
     sys.exit(code)
 
 
-def repo():
+def conf(key, default):
     try:
         for line in open(R(CONF), encoding="utf-8"):
             k, _, v = line.partition("=")
-            if k.strip() == "repo" and v.strip():
+            if k.strip() == key and v.strip():
                 return v.strip()
     except OSError:
         pass
-    return "kali21rt/Aksara-OS"
+    return default
+
+
+def repo():
+    return conf("repo", "kali21rt/Aksara-OS")
+
+
+def channel():
+    return "beta" if conf("channel", "stable") == "beta" else "stable"
+
+
+def set_conf(key, value):
+    """Write key = value into the config file, keeping its other lines."""
+    path = R(CONF)
+    lines = []
+    try:
+        lines = [l for l in open(path, encoding="utf-8").read().splitlines()
+                 if l.partition("=")[0].strip() != key]
+    except OSError:
+        lines = ["# Aksara OS system updates (aksara-system-update)"]
+    lines.append("%s = %s" % (key, value))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def vkey(v):
-    """'v1.2' or '0.98' -> (1, 2) / (0, 98); anything else sorts lowest."""
+    """Comparable key: '0.98' < '1' < '1.1-beta.1' < '1.1-beta.2' < '1.1'.
+    Anything that is not a version sorts lowest."""
     v = v.strip().lstrip("vV").split(" ")[0]
+    base, _, pre = v.partition("-")
     try:
-        return tuple(int(x) for x in v.split("."))
+        nums = [int(x) for x in base.split(".")]
     except ValueError:
         return (-1,)
+    nums = (nums + [0, 0, 0])[:3]
+    if not pre:
+        return tuple(nums) + (1, 0)          # a release comes after its betas
+    try:
+        n = int(pre.split(".")[-1]) if pre.startswith("beta") else -1
+    except ValueError:
+        n = 0
+    return tuple(nums) + (0, n)
 
 
 def installed_version():
@@ -108,8 +143,15 @@ def fetch(url, dest=None):
 
 
 def latest_release():
-    data = json.loads(fetch("https://api.github.com/repos/%s/releases/latest" % repo()))
-    return data["tag_name"]
+    """The newest release tag: stable releases only, or betas too on the beta channel."""
+    if channel() == "stable":
+        data = json.loads(fetch("https://api.github.com/repos/%s/releases/latest" % repo()))
+        return data["tag_name"]
+    data = json.loads(fetch("https://api.github.com/repos/%s/releases?per_page=30" % repo()))
+    tags = [r["tag_name"] for r in data if not r.get("draft")]
+    if not tags:
+        die("no releases found")
+    return max(tags, key=vkey)
 
 
 # ---------------------------------------------------------------- the update source
@@ -412,7 +454,7 @@ def cmd_rollback():
 
 
 def cmd_status():
-    say("Aksara OS %s (repository %s)" % (installed_version(), repo()))
+    say("Aksara OS %s (repository %s, channel %s)" % (installed_version(), repo(), channel()))
     try:
         s = json.load(open(R(STATE), encoding="utf-8"))
         say("last update: %s -> %s on %s" % (s["from"], s["version"], s["date"]))
@@ -487,6 +529,16 @@ def main(argv):
         cmd_rollback()
     elif cmd == "status":
         cmd_status()
+    elif cmd == "channel":
+        if not rest:
+            say(channel())
+            return
+        if rest[0] not in ("stable", "beta"):
+            die("channel: stable or beta")
+        need_root()
+        set_conf("channel", rest[0])
+        say("channel %s: %s" % (rest[0], "test versions too (thank you for testing)"
+                                if rest[0] == "beta" else "stable releases only"))
     elif cmd == "bundle":
         if len(rest) != 2:
             die("usage: aksara-system-update bundle CHECKOUT OUT.tar.gz")
