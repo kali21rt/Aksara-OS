@@ -213,6 +213,8 @@ need "Calamares users.conf does not select fish" '! grep -qi "fish" "$R/etc/cala
 need "root login shell is bash" '[ "$(chroot "$R" getent passwd root | cut -d: -f7)" = /bin/bash ]'
 need "live autologin service is installed" '[ -x "$R/etc/init.d/aksara-live-autologin" ]'
 need "live autologin service is enabled" '[ -L "$R/etc/runlevels/default/aksara-live-autologin" ]'
+need "boot menu desktop pick also goes into lightdm.conf (read last by LightDM)" 'grep -q "conf=/etc/lightdm/lightdm.conf" "$R/etc/init.d/aksara-live-autologin" && sh -n "$R/etc/init.d/aksara-live-autologin"'
+need "a session file for every boot menu desktop" 'for s in xsessions/i3 xsessions/xfce xsessions/cinnamon wayland-sessions/niri; do [ -f "$R/usr/share/$s.desktop" ] || exit 1; done'
 need "no autologin baked into the image (live only)" '! ls "$R"/etc/lightdm/lightdm.conf.d/*autologin* 2>/dev/null | grep -q . && ! grep -qE "^autologin-user=" "$R/etc/lightdm/lightdm.conf" 2>/dev/null'
 # --- END POLISH CHECKS ---
 

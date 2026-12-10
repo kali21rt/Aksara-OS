@@ -31,6 +31,19 @@ start() {
 	if [ -n "$session" ]; then
 		printf '[Seat:*]\nuser-session=%s\nautologin-session=%s\n' "$session" "$session" \
 			> /etc/lightdm/lightdm.conf.d/99-zz-aksara-live-session.conf
+		# LightDM reads /etc/lightdm/lightdm.conf after lightdm.conf.d/, and live-config
+		# writes its autologin lines there: a session set in that file wins over the
+		# drop-in above (every boot entry ended in niri). Put the pick there as well.
+		conf=/etc/lightdm/lightdm.conf
+		if [ -f "$conf" ]; then
+			sed -i -E '/^[[:space:]]*(autologin-session|user-session)[[:space:]]*=/d' "$conf"
+			if grep -q '^\[Seat:\*\]' "$conf"; then
+				sed -i -e "/^\[Seat:\*\]/a user-session=$session" \
+				       -e "/^\[Seat:\*\]/a autologin-session=$session" "$conf"
+			else
+				printf '\n[Seat:*]\nuser-session=%s\nautologin-session=%s\n' "$session" "$session" >> "$conf"
+			fi
+		fi
 		einfo "live session: $session"
 	fi
 	einfo "live autologin enabled for $live_user"
