@@ -48,7 +48,7 @@ version (from `VERSION`) into the six places that show it.
 | Floating windows, minimize | `includes.chroot/usr/local/bin/aksara-windows`, `includes.chroot/etc/skel/.config/niri/aksara/windows.kdl` |
 | Screen, keyboard and mouse for niri (elogind) | hook `5280-aksara-seat` |
 | Flatpak apps and icons in the launcher | hook `5270-aksara-flatpak-dirs`, the Flatpak lines in `aksara-niri-session` |
-| i3 look and floating windows | `includes.chroot/etc/skel/.config/{i3,picom,rofi,i3status}/`, `includes.chroot/usr/local/bin/aksara-i3-compositor`, `aksara-i3-theme` (wallpaper and colors from the niri palette) |
+| i3 look and floating windows | `includes.chroot/etc/skel/.config/{i3,picom,rofi,i3status}/`, `includes.chroot/usr/local/bin/aksara-i3-compositor`, `aksara-i3-theme` (wallpaper and colors from the niri palette), `aksara-wallpaper-picker` (Super+W) |
 | X11 apps on niri | hook `5240-aksara-apps`, `package-lists/aksara-x11.list.chroot` |
 | apt signature checks | hook `9990-aksara-apt-secure` |
 | Updates on installed systems | `includes.chroot/usr/local/sbin/aksara-system-update`, `config/update.list`; `aksara update` runs it |

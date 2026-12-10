@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""aksara-wallpaper-picker: choose a wallpaper with pictures, on i3 (Super+W).
+
+A large preview on top, a strip of pictures below. Left/Right, the mouse wheel or a
+click move through them; Enter, a double click or "Set" uses one; Esc closes.
+"Folder" opens ~/Pictures/Wallpapers, "Add pictures" copies pictures into it.
+The colors follow the Aksara palette (matugen), like the rest of i3.
+The pictures, the current one and setting one go through aksara-i3-theme.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Pango", "1.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
+
+HOME = Path.home()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "aksara" / "thumbs"
+COLORS = CFG / "aksara-palette" / "colors.json"
+OWN_DIR = HOME / "Pictures" / "Wallpapers"
+THEME = shutil.which("aksara-i3-theme") or str(Path(__file__).with_name("aksara-i3-theme"))
+TW, TH = 160, 90          # thumbnail size (16:9)
+KAYON = {"primary": "#b49c62", "on_primary": "#17130f", "surface": "#17130f",
+         "surface_container": "#241d17", "on_surface": "#d8ccb4", "outline": "#6b5646"}
+
+
+def run(*args):
+    try:
+        return subprocess.run([THEME, *args], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def palette():
+    c = dict(KAYON)
+    try:
+        got = json.loads(COLORS.read_text(encoding="utf-8"))
+        for k in c:
+            if isinstance(got.get(k), str) and got[k].startswith("#"):
+                c[k] = got[k]
+    except (OSError, ValueError):
+        pass
+    return c
+
+
+def css(c):
+    return """
+    window.aksara-picker { background-color: %(surface)s; border: 2px solid %(primary)s; }
+    .aksara-picker * { font-family: "Plus Jakarta Sans", sans-serif; color: %(on_surface)s; }
+    .preview { background-color: %(surface_container)s; border-radius: 10px; }
+    .name { background-color: alpha(%(surface)s, 0.82); border-radius: 6px; padding: 3px 9px; }
+    .count, .hint { color: %(outline)s; }
+    .thumb { border: 2px solid transparent; border-radius: 7px; padding: 2px; margin-top: 8px; }
+    .thumb.selected { border-color: %(primary)s; margin-top: 0px; }
+    .strip, .strip viewport { background-color: transparent; }
+    button { background-image: none; background-color: transparent; border: 1px solid %(outline)s;
+             border-radius: 6px; padding: 4px 12px; box-shadow: none; text-shadow: none; }
+    button:hover { background-color: %(surface_container)s; }
+    button.set { background-color: %(primary)s; border-color: %(primary)s; }
+    button.set label { color: %(on_primary)s; }
+    .empty { color: %(outline)s; }
+    """ % c
+
+
+def cover(pix, w, h):
+    """Scale and crop a pixbuf so it fills w x h (like a wallpaper does)."""
+    pw, ph = pix.get_width(), pix.get_height()
+    s = max(w / pw, h / ph)
+    sw, sh = max(w, int(pw * s + 0.5)), max(h, int(ph * s + 0.5))
+    scaled = pix.scale_simple(sw, sh, GdkPixbuf.InterpType.BILINEAR)
+    return scaled.new_subpixbuf((sw - w) // 2, (sh - h) // 2, w, h)
+
+
+def load_at(path, w, h):
+    """Decode a picture at about the size needed (fast for big JPEGs), then cover."""
+    try:
+        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, w * 2, h * 2, True)
+        pix = pix.apply_embedded_orientation() or pix
+        return cover(pix, w, h)
+    except GLib.Error:
+        return None
+
+
+def thumbnail(path):
+    """A cached thumbnail; made once per picture (and again when it changes)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = hashlib.sha1(("%s:%d:%d" % (path, st.st_mtime_ns, st.st_size)).encode()).hexdigest()
+    f = CACHE / (key + ".png")
+    if f.is_file():
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file(str(f))
+        except GLib.Error:
+            pass
+    pix = load_at(path, TW, TH)
+    if pix is not None:
+        try:
+            CACHE.mkdir(parents=True, exist_ok=True)
+            pix.savev(str(f), "png", [], [])
+        except GLib.Error:
+            pass
+    return pix
+
+
+class Picker(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Wallpaper")
+        self.set_wmclass("aksara-wallpaper-picker", "Aksara-wallpaper-picker")
+        self.get_style_context().add_class("aksara-picker")
+        self.set_decorated(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_keep_above(True)
+        scr = Gdk.Screen.get_default()
+        mon = Gdk.Display.get_default().get_primary_monitor() or \
+            Gdk.Display.get_default().get_monitor(0)
+        geo = mon.get_geometry()
+        self.W = max(560, min(900, int(geo.width * 0.55)))
+        self.PH = int((self.W - 28) * 9 / 16 * 0.62)          # preview height
+        self.set_default_size(self.W, -1)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(css(palette()).encode())
+        Gtk.StyleContext.add_provider_for_screen(scr, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.paths, self.items, self.sel, self.anim, self.full = [], [], 0, None, None
+        self.pending = []
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        outer.set_border_width(14)
+        self.add(outer)
+
+        # preview: two images in a stack, cross-faded
+        over = Gtk.Overlay()
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(180)
+        self.stack.get_style_context().add_class("preview")
+        self.stack.set_size_request(self.W - 28, self.PH)
+        self.img = [Gtk.Image(), Gtk.Image()]
+        for i, im in enumerate(self.img):
+            self.stack.add_named(im, str(i))
+        self.face = 0
+        over.add(self.stack)
+        self.name = Gtk.Label(xalign=0)
+        self.name.get_style_context().add_class("name")
+        self.name.set_halign(Gtk.Align.START)
+        self.name.set_valign(Gtk.Align.END)
+        self.name.set_margin_start(10)
+        self.name.set_margin_bottom(8)
+        self.name.set_ellipsize(Pango.EllipsizeMode.END)
+        self.name.set_max_width_chars(40)
+        over.add_overlay(self.name)
+        self.empty = Gtk.Label(label="No pictures yet: add some, or put them in the folder.")
+        self.empty.get_style_context().add_class("empty")
+        over.add_overlay(self.empty)
+        outer.pack_start(over, False, False, 0)
+
+        # strip of thumbnails
+        self.strip = Gtk.ScrolledWindow()
+        self.strip.get_style_context().add_class("strip")
+        self.strip.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        self.strip.set_size_request(-1, TH + 16)
+        self.row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.strip.add(self.row)
+        self.strip.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
+        self.strip.connect("scroll-event", self.on_scroll)
+        outer.pack_start(self.strip, False, False, 0)
+
+        # bottom row: count and hint, buttons
+        bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.count = Gtk.Label(xalign=0)
+        self.count.get_style_context().add_class("count")
+        hint = Gtk.Label(label="Left / Right to move, Enter to set", xalign=0)
+        hint.get_style_context().add_class("hint")
+        bottom.pack_start(self.count, False, False, 0)
+        bottom.pack_start(hint, True, True, 6)
+        for text, cb, cls in (("Add pictures", self.on_add, None), ("Folder", self.on_folder, None),
+                              ("Set", self.on_set, "set")):
+            b = Gtk.Button(label=text)
+            b.set_can_focus(False)
+            if cls:
+                b.get_style_context().add_class(cls)
+            b.connect("clicked", cb)
+            bottom.pack_start(b, False, False, 0)
+        outer.pack_start(bottom, False, False, 0)
+
+        self.connect("key-press-event", self.on_key)
+        self.connect("destroy", Gtk.main_quit)
+        self.reload()
+
+    # ------------------------------------------------------------ data
+    def reload(self, select=None):
+        for child in self.row.get_children():
+            self.row.remove(child)
+        self.paths = [p for p in run("list").splitlines() if p and os.path.isfile(p)]
+        self.items = []
+        current = select or run("current").strip()
+        self.sel = self.paths.index(current) if current in self.paths else 0
+        for i, p in enumerate(self.paths):
+            box = Gtk.EventBox()
+            img = Gtk.Image()
+            img.set_size_request(TW, TH)
+            box.add(img)
+            box.get_style_context().add_class("thumb")
+            box.connect("button-press-event", self.on_click, i)
+            self.row.pack_start(box, False, False, 0)
+            self.items.append((box, img))
+        self.row.show_all()
+        has = bool(self.paths)
+        self.empty.set_visible(not has)
+        self.name.set_visible(has)
+        if has:
+            self.select(self.sel, animate=False)
+            self.pending = list(range(len(self.paths)))
+            # load the thumbnails near the current one first, then the rest
+            self.pending.sort(key=lambda i: abs(i - self.sel))
+            GLib.idle_add(self.load_next)
+        else:
+            self.count.set_text("")
+
+    def load_next(self):
+        if not self.pending:
+            return False
+        i = self.pending.pop(0)
+        if i < len(self.items):
+            pix = thumbnail(self.paths[i])
+            if pix is not None:
+                self.items[i][1].set_from_pixbuf(pix)
+        return True
+
+    # ------------------------------------------------------------ selection
+    def select(self, i, animate=True):
+        if not self.paths:
+            return
+        i = max(0, min(len(self.paths) - 1, i))
+        self.items[self.sel][0].get_style_context().remove_class("selected")
+        self.sel = i
+        self.items[i][0].get_style_context().add_class("selected")
+        p = self.paths[i]
+        # at once: the thumbnail made big; the sharp picture follows when moving stops
+        # (a big photo takes a moment to decode on a slow computer)
+        small = self.items[i][1].get_pixbuf() or thumbnail(p)
+        self.face = 1 - self.face
+        if small is not None:
+            self.img[self.face].set_from_pixbuf(
+                small.scale_simple(self.W - 28, self.PH, GdkPixbuf.InterpType.BILINEAR))
+        self.stack.set_visible_child_name(str(self.face))
+        if self.full:
+            GLib.source_remove(self.full)
+        self.full = GLib.timeout_add(140, self.sharpen, i)
+        self.name.set_text(Path(p).name)
+        self.count.set_text("%d / %d" % (i + 1, len(self.paths)))
+        GLib.idle_add(self.center, animate)
+
+    def sharpen(self, i):
+        self.full = None
+        if i == self.sel:
+            pix = load_at(self.paths[i], self.W - 28, self.PH)
+            if pix is not None:
+                self.img[self.face].set_from_pixbuf(pix)
+        return False
+
+    def center(self, animate):
+        adj = self.strip.get_hadjustment()
+        box = self.items[self.sel][0]
+        alloc = box.get_allocation()
+        if alloc.width <= 1:
+            return True                        # not laid out yet: try again
+        target = alloc.x + alloc.width / 2 - adj.get_page_size() / 2
+        target = max(adj.get_lower(), min(adj.get_upper() - adj.get_page_size(), target))
+        if not animate:
+            adj.set_value(target)
+            return False
+        start, steps, n = adj.get_value(), 10, [0]
+        if self.anim:
+            GLib.source_remove(self.anim)
+
+        def step():
+            n[0] += 1
+            t = n[0] / steps
+            ease = 1 - (1 - t) ** 3            # ease-out
+            adj.set_value(start + (target - start) * ease)
+            if n[0] >= steps:
+                self.anim = None
+                return False
+            return True
+        self.anim = GLib.timeout_add(16, step)
+        return False
+
+    # ------------------------------------------------------------ events
+    def on_key(self, _w, ev):
+        k = ev.keyval
+        if k == Gdk.KEY_Escape:
+            self.destroy()
+        elif k in (Gdk.KEY_Right, Gdk.KEY_Down, Gdk.KEY_l):
+            self.select(self.sel + 1)
+        elif k in (Gdk.KEY_Left, Gdk.KEY_Up, Gdk.KEY_h):
+            self.select(self.sel - 1)
+        elif k == Gdk.KEY_Home:
+            self.select(0)
+        elif k == Gdk.KEY_End:
+            self.select(len(self.paths) - 1)
+        elif k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space):
+            self.on_set(None)
+        else:
+            return False
+        return True
+
+    def on_scroll(self, _w, ev):
+        d = 0
+        if ev.direction in (Gdk.ScrollDirection.DOWN, Gdk.ScrollDirection.RIGHT):
+            d = 1
+        elif ev.direction in (Gdk.ScrollDirection.UP, Gdk.ScrollDirection.LEFT):
+            d = -1
+        elif ev.direction == Gdk.ScrollDirection.SMOOTH:
+            ok, dx, dy = ev.get_scroll_deltas()
+            v = dx if abs(dx) > abs(dy) else dy
+            d = 1 if v > 0.3 else -1 if v < -0.3 else 0
+        if d:
+            self.select(self.sel + d)
+        return True
+
+    def on_click(self, _w, ev, i):
+        double = getattr(Gdk.EventType, "DOUBLE_BUTTON_PRESS", None) or Gdk.EventType._2BUTTON_PRESS
+        if ev.type == double:
+            self.select(i, animate=False)
+            self.on_set(None)
+        else:
+            self.select(i)
+        return True
+
+    def on_set(self, _b):
+        if not self.paths:
+            return
+        p = self.paths[self.sel]
+        self.hide()
+        subprocess.Popen([THEME, "set", p], start_new_session=True)
+        self.destroy()
+
+    def on_folder(self, _b):
+        OWN_DIR.mkdir(parents=True, exist_ok=True)
+        opener = shutil.which("aksara-files") or shutil.which("thunar") or shutil.which("xdg-open")
+        if opener:
+            subprocess.Popen([opener, str(OWN_DIR)], start_new_session=True)
+
+    def on_add(self, _b):
+        dlg = Gtk.FileChooserDialog(title="Add pictures", parent=self, action=Gtk.FileChooserAction.OPEN)
+        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Add", Gtk.ResponseType.OK)
+        dlg.set_select_multiple(True)
+        flt = Gtk.FileFilter()
+        flt.set_name("Pictures")
+        for m in ("image/jpeg", "image/png", "image/webp"):
+            flt.add_mime_type(m)
+        dlg.add_filter(flt)
+        pics = HOME / "Pictures"
+        if pics.is_dir():
+            dlg.set_current_folder(str(pics))
+        files = dlg.get_filenames() if dlg.run() == Gtk.ResponseType.OK else []
+        dlg.destroy()
+        if not files:
+            return
+        OWN_DIR.mkdir(parents=True, exist_ok=True)
+        last = None
+        for f in files:
+            src = Path(f)
+            dst = OWN_DIR / src.name
+            n = 2
+            while dst.exists() and not dst.samefile(src):
+                if dst.stat().st_size == src.stat().st_size and dst.read_bytes() == src.read_bytes():
+                    break                      # the same picture is already there
+                dst = OWN_DIR / ("%s (%d)%s" % (src.stem, n, src.suffix))
+                n += 1
+            if not dst.exists():
+                shutil.copy2(src, dst)
+            last = str(dst)
+        self.reload(select=last)
+
+
+def main():
+    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        sys.exit("aksara-wallpaper-picker: no display")
+    win = Picker()
+    win.show_all()
+    if win.paths:
+        win.empty.hide()
+    else:
+        win.name.hide()
+    win.present()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

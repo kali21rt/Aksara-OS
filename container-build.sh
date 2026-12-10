@@ -186,6 +186,7 @@ need "i3: floating by default, minimize to the scratchpad" 'grep -q "^for_window
 need "i3: picom installed with the Aksara config" 'chroot "$R" dpkg-query -W -f="\${Status}" picom 2>/dev/null | grep -q "install ok installed" && grep -q "^animations" "$R/etc/skel/.config/picom/picom.conf" && [ -x "$R/usr/local/bin/aksara-i3-compositor" ]'
 need "i3: the config is valid (i3 -C)" 'chroot "$R" i3 -C -c /etc/skel/.config/i3/config'
 need "i3: wallpaper and colors follow the Aksara palette" '[ -x "$R/usr/local/bin/aksara-i3-theme" ] && grep -q "include ~/.config/i3/aksara-colors.conf" "$R/etc/skel/.config/i3/config" && [ -f "$R/etc/skel/.config/i3/aksara-colors.conf" ]'
+need "i3: wallpaper picker with pictures (GTK)" '[ -x "$R/usr/local/bin/aksara-wallpaper-picker" ] && chroot "$R" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" /usr/local/bin/aksara-wallpaper-picker && chroot "$R" python3 -c "import gi; gi.require_version(\"Gtk\", \"3.0\"); gi.require_version(\"GdkPixbuf\", \"2.0\"); from gi.repository import Gtk, GdkPixbuf"'
 need "i3: rofi and i3status themed" '[ -f "$R/etc/skel/.config/rofi/aksara.rasi" ] && [ -f "$R/etc/skel/.config/i3status/config" ]'
 need "package fish (optional shell)" 'chroot "$R" dpkg-query -W -f="\${Status}" fish 2>/dev/null | grep -q "install ok installed"'
 need "desktop chooser is text-only: no preview images" '! ls "$R"/usr/share/aksara/previews/*.png >/dev/null 2>&1'

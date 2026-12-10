@@ -2,7 +2,10 @@
 """aksara-i3-theme: give i3 the same wallpaper and colors as the Aksara desktop on niri.
 
   aksara-i3-theme          draw the wallpaper, write the colors, reload i3 if they changed
-  aksara-i3-theme pick     choose a wallpaper (rofi); the colors follow it, on niri too
+  aksara-i3-theme pick     choose a wallpaper (aksara-wallpaper-picker, else rofi); the
+                           colors follow it, on niri too
+  aksara-i3-theme set PATH use PATH as the wallpaper
+  aksara-i3-theme list     the pictures to choose from;  current  the wallpaper now
 
 The wallpaper and the palette come from aksara-palette (pakem): the one picked in niri
 is the one i3 shows, and the colors are the ones matugen made from it
@@ -103,7 +106,21 @@ def draw(path):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def set_wallpaper(p):
+    if shutil.which("aksara-palette"):
+        subprocess.run(["aksara-palette", "wallpaper", "set", p])
+    else:
+        write_if_changed(OWN, p + "\n")
+    main([])
+
+
 def pick():
+    picker = shutil.which("aksara-wallpaper-picker") or \
+        str(Path(__file__).with_name("aksara-wallpaper-picker"))
+    if Path(picker).is_file():
+        r = subprocess.run([picker])
+        if r.returncode == 0:
+            return                      # the picker sets the wallpaper itself
     paths = pictures()
     if not paths:
         sys.exit("aksara-i3-theme: no wallpapers found (put pictures in ~/Pictures/Wallpapers)")
@@ -113,19 +130,25 @@ def pick():
     choice = r.stdout.strip()
     for p in paths:
         if Path(p).name == choice:
-            if shutil.which("aksara-palette"):
-                subprocess.run(["aksara-palette", "wallpaper", "set", p])
-            else:
-                write_if_changed(OWN, p + "\n")
-            break
-    else:
-        return
-    main([])
+            set_wallpaper(p)
+            return
 
 
 def main(argv):
     if argv[:1] == ["pick"]:
         pick()
+        return
+    if argv[:1] == ["list"]:
+        print("\n".join(pictures()))
+        return
+    if argv[:1] == ["current"]:
+        w = wallpaper()
+        print(w if w else "")
+        return
+    if argv[:1] == ["set"]:
+        if len(argv) < 2 or not Path(argv[1]).is_file():
+            sys.exit("aksara-i3-theme: set needs a picture")
+        set_wallpaper(str(Path(argv[1]).resolve()))
         return
     draw(wallpaper())
     if apply_colors() and shutil.which("i3-msg"):
