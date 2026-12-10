@@ -20,6 +20,8 @@ smaller features reach installed systems through `aksara update`.
 - The ISO built by GitHub Actions on every release tag, so anyone can check it comes from
   this repository
 - Two ISOs: Lite (Niri only) and Full (all four desktops)
+- A beta update channel: testers run `aksara-system-update --channel beta` to get an
+  update before everyone else
 
 ## Aksara OS 2
 
