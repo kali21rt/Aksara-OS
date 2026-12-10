@@ -6,7 +6,8 @@
 
 The wallpaper and the palette come from aksara-palette (pakem): the one picked in niri
 is the one i3 shows, and the colors are the ones matugen made from it
-(~/.config/aksara-palette/colors.json). Without them, i3 keeps the Kayon colors.
+(~/.config/aksara-palette/colors.json). Without them, i3 keeps the Kayon colors, and
+the wallpaper picked here is kept in ~/.config/aksara/i3-wallpaper.
 """
 import json
 import os
@@ -20,7 +21,9 @@ CFG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
 COLORS = CFG / "aksara-palette" / "colors.json"
 I3_COLORS = CFG / "i3" / "aksara-colors.conf"
 ROFI_COLORS = CFG / "rofi" / "aksara-colors.rasi"
-BGDIR = Path("/usr/share/backgrounds/aksara")
+BGDIRS = [Path("/usr/share/backgrounds/aksara"), HOME / ".local/share/backgrounds/aksara"]
+OWN = CFG / "aksara" / "i3-wallpaper"          # the pick when there is no aksara-palette
+PICS = [HOME / "Pictures" / "Wallpapers"] + BGDIRS
 
 
 def out(cmd):
@@ -35,10 +38,37 @@ def wallpaper():
         p = out(["aksara-palette", "wallpaper", "get"])
         if p and Path(p).is_file():
             return Path(p)
-    for name in ("default.jpg", "default.jpeg", "default.png"):
-        if (BGDIR / name).is_file():
-            return BGDIR / name
+    try:
+        p = Path(OWN.read_text(encoding="utf-8").strip())
+        if p.is_file():
+            return p
+    except OSError:
+        pass
+    for d in BGDIRS:
+        for name in ("default.jpg", "default.jpeg", "default.png"):
+            if (d / name).is_file():
+                return d / name
     return None
+
+
+def pictures():
+    """Wallpapers to pick from: aksara-palette's list, else the usual folders."""
+    if shutil.which("aksara-palette"):
+        try:
+            items = json.loads(out(["aksara-palette", "list", "--json"]) or "[]")
+        except ValueError:
+            items = []
+        paths = [it.get("path") if isinstance(it, dict) else it for it in items]
+        paths = [p for p in paths if p and Path(p).is_file()]
+        if paths:
+            return paths
+    found = []
+    for d in PICS:
+        if d.is_dir():
+            for f in sorted(d.rglob("*")):
+                if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and f.is_file():
+                    found.append(str(f))
+    return found
 
 
 def write_if_changed(path, text):
@@ -74,17 +104,7 @@ def draw(path):
 
 
 def pick():
-    if not shutil.which("aksara-palette"):
-        sys.exit("aksara-i3-theme: aksara-palette is not installed")
-    try:
-        items = json.loads(out(["aksara-palette", "list", "--json"]) or "[]")
-    except ValueError:
-        items = []
-    paths = []
-    for it in items:
-        p = it.get("path") if isinstance(it, dict) else it
-        if p and Path(p).is_file():
-            paths.append(p)
+    paths = pictures()
     if not paths:
         sys.exit("aksara-i3-theme: no wallpapers found (put pictures in ~/Pictures/Wallpapers)")
     names = "\n".join(Path(p).name for p in paths)
@@ -93,7 +113,10 @@ def pick():
     choice = r.stdout.strip()
     for p in paths:
         if Path(p).name == choice:
-            subprocess.run(["aksara-palette", "wallpaper", "set", p])
+            if shutil.which("aksara-palette"):
+                subprocess.run(["aksara-palette", "wallpaper", "set", p])
+            else:
+                write_if_changed(OWN, p + "\n")
             break
     else:
         return
