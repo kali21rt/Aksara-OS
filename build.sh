@@ -22,8 +22,8 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 WS=$PWD
 
 # ---------------------------------------------------------------- settings
-PAKEM_VERSION=0.9.13
-PAKEM_MD5=441863a0b4abff28c787dbc6e4afa4d7
+PAKEM_VERSION=0.9.16
+PAKEM_MD5=c95e9b3bef29e757fc623e9c3741d62b
 NIRI_VERSION=v26.04          # niri release built from source
 MATUGEN_VERSION=4.1.0
 TARBALL=${1:-$HOME/Downloads/aksara-niri-$PAKEM_VERSION.tar.gz}
@@ -222,7 +222,9 @@ echo "  OK   Devuan security and updates repositories"
 # the release file for installed systems (aksara-system-update), from config/update.list
 python3 "$INC/usr/local/sbin/aksara-system-update" bundle . logs/aksara-system-update.tar.gz \
   || stop "config/update.list names a file or hook that is not there"
-echo "  OK   update file for installed systems ($(du -h logs/aksara-system-update.tar.gz | cut -f1))"
+tar tzf logs/aksara-system-update.tar.gz | grep -q "aksara-pakem/root/etc/skel/.config/quickshell/aksara/VERSION" \
+  || stop "the update file lacks the Niri desktop tree (pakem): 0.98 computers would keep the old desktop"
+echo "  OK   update file for installed systems, with the Niri desktop $PAKEM_VERSION ($(du -h logs/aksara-system-update.tar.gz | cut -f1))"
 
 step "6. build the ISO (25-40 min, the screen stays quiet)"
 rm -f ./*.iso ./*.iso.sha256 ./aksara-system-update.tar.gz*

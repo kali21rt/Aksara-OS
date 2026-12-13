@@ -10,9 +10,14 @@
 #   drop-service NAME   stop an OpenRC service, take it off every runlevel, delete it
 #   hook NAME           run config/hooks/live/NAME (only hooks safe to run again)
 #   start NAME          start an OpenRC service now (after its hook added it to a runlevel)
+#   pakem DIR           the Niri desktop tree build.sh staged (DIR under includes.chroot):
+#                       copied whole; its /usr and /etc/skel go in place, then every person
+#                       runs pakem's "aksara-update apply --from /DIR" (their own backup)
 #
-# Packages from Devuan update through apt (aksara update); the desktop files in each
-# home (pakem) through aksara-update. Neither is listed here.
+# Packages from Devuan update through apt (aksara update); not listed here.
+
+# the Niri desktop (pakem), for computers without a pakem repository (0.98)
+pakem  usr/share/aksara-pakem/root
 
 # Aksara's own programs
 update usr/local/bin/*
