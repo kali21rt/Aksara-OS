@@ -2,7 +2,8 @@
 # aksara-session-switch: the root half of "aksara switch". Ends your desktop completely
 # (nothing of it keeps running, so its RAM and CPU are free again) and logs you straight
 # back in to another desktop: no login screen, same account.
-#   sudo aksara-session-switch SESSION     SESSION: niri, i3, xfce or cinnamon (installed)
+#   sudo aksara-session-switch SESSION     SESSION: a login-screen entry that is installed
+#                                          (niri, i3, xfce, cinnamon, budgie-desktop, ...)
 #   aksara-session-switch --done           LightDM runs this as root when the new session
 #                                          starts: it removes the one-time automatic login
 # Allowed without a password for the sudo group (/etc/sudoers.d/aksara-switch): it can only
@@ -39,7 +40,7 @@ fi
 [ "$(id -u)" = 0 ] || { echo "run it through 'aksara switch'" >&2; exit 1; }
 session=${1:-}
 user=${SUDO_USER:-}
-case "$session" in niri|i3|xfce|cinnamon) ;; *) echo "unknown desktop: $session" >&2; exit 2 ;; esac
+printf '%s\n' "$session" | grep -qE '^[A-Za-z0-9._+-]+$' || { echo "bad desktop name: $session" >&2; exit 2; }
 [ -n "$user" ] && [ "$user" != root ] || { echo "no user to log back in" >&2; exit 2; }
 if [ ! -f "/usr/share/wayland-sessions/$session.desktop" ] &&
    [ ! -f "/usr/share/xsessions/$session.desktop" ]; then
@@ -73,7 +74,7 @@ setsid -f sh -c "
     sleep 1
     [ -n '$sid' ] && loginctl terminate-session '$sid' 2>/dev/null
     sleep 2
-    pkill -KILL -u '$user' -x 'niri|i3|eww|picom|quickshell|xfce4-session|xfce4-panel|xfwm4|xfdesktop|cinnamon|cinnamon-session|nemo-desktop' 2>/dev/null
+    pkill -KILL -u '$user' -x 'niri|i3|eww|picom|quickshell|xfce4-session|xfce4-panel|xfwm4|xfdesktop|cinnamon|cinnamon-session|nemo-desktop|budgie-wm|budgie-panel|budgie-daemon|gnome-session-binary' 2>/dev/null
     rc-service lightdm restart >/dev/null 2>&1 || /etc/init.d/lightdm restart >/dev/null 2>&1
 " >/dev/null 2>&1
 exit 0

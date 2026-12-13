@@ -1,28 +1,37 @@
 #!/bin/sh
-# aksara-switch: move to another desktop (Niri, i3, XFCE, Cinnamon) in one step. The
+# aksara-switch: move to another installed desktop (Niri, i3, XFCE, Cinnamon, or any other
+# with a login-screen entry, such as Budgie) in one step. The
 # desktop you leave stops completely (its RAM and CPU are free again); you come back in
 # to the new one by yourself, no login screen. Open apps close, so it asks first.
 #   aksara switch            pick from a menu
 #   aksara switch i3         go to i3 now (still asks if apps are open)
 #   aksara switch --list     the installed desktops
+# every login-screen entry, Aksara's own first; helper entries (the default one, i3's debug
+# log variant, LightDM's own) are left out
 names() {
     for s in niri i3 xfce cinnamon; do
-        if [ -f "/usr/share/wayland-sessions/$s.desktop" ] || [ -f "/usr/share/xsessions/$s.desktop" ]; then
-            echo "$s"
-        fi
+        [ -f "/usr/share/wayland-sessions/$s.desktop" ] || [ -f "/usr/share/xsessions/$s.desktop" ] && echo "$s"
     done
+    for f in /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop; do
+        [ -f "$f" ] || continue
+        s=$(basename "$f" .desktop)
+        case $s in niri|i3|xfce|cinnamon|default|lightdm-xsession|i3-with-shmlog|*-wayland-debug) continue ;; esac
+        printf '%s\n' "$s" | grep -qE '^[A-Za-z0-9._+-]+$' && echo "$s"
+    done | sort -u
 }
 label() {
     case $1 in
-        niri) echo "Niri      modern, Wayland" ;;
+        niri) echo "niri      Niri, modern, Wayland" ;;
         i3) echo "i3        light, endless desktop" ;;
-        xfce) echo "XFCE      classic, the rescue desktop" ;;
-        cinnamon) echo "Cinnamon  classic, panel and menu" ;;
+        xfce) echo "xfce      XFCE, classic, the rescue desktop" ;;
+        cinnamon) echo "cinnamon  Cinnamon, panel and menu" ;;
+        *) n=$(sed -n 's/^Name=//p' /usr/share/wayland-sessions/"$1".desktop /usr/share/xsessions/"$1".desktop 2>/dev/null | head -n 1)
+           printf '%-9s %s\n' "$1" "${n:-$1}" ;;
     esac
 }
 here=${DESKTOP_SESSION:-${XDG_SESSION_DESKTOP:-}}
 here=$(printf '%s' "$here" | tr 'A-Z' 'a-z')
-case $here in *niri*) here=niri ;; *i3*) here=i3 ;; *xfce*) here=xfce ;; *cinnamon*) here=cinnamon ;; esac
+case $here in *niri*) here=niri ;; i3*) here=i3 ;; *xfce*) here=xfce ;; *cinnamon*) here=cinnamon ;; esac
 
 menu() {   # menu PROMPT: lines on stdin, the chosen line on stdout
     if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v fuzzel >/dev/null 2>&1; then
@@ -42,7 +51,7 @@ esac
 want=${1:-}
 if [ -z "$want" ]; then
     choice=$(for s in $(names); do [ "$s" = "$here" ] && echo "$(label "$s")  (you are here)" || label "$s"; done | menu "Switch desktop")
-    want=$(echo "$choice" | awk '{print tolower($1)}')
+    want=$(echo "$choice" | awk '{print $1}')
 fi
 [ -n "$want" ] || exit 0
 [ "$want" = "$here" ] && { echo "You are already on $want."; exit 0; }
