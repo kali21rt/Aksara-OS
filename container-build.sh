@@ -178,6 +178,8 @@ need "aksara-system-update installed (updates for installed systems)" '[ -x "$R/
 need "aksara update runs the system updater" 'grep -q "aksara-system-update apply" "$R/usr/local/bin/aksara"'
 need "aksara report installed" '[ -x "$R/usr/local/bin/aksara-report" ] && grep -q "aksara-report" "$R/usr/local/bin/aksara" && sh -n "$R/usr/local/bin/aksara-report"'
 need "aksara doctor, drivers, battery, snapshot" 'for t in doctor drivers battery; do sh -n "$R/usr/local/bin/aksara-$t" || exit 1; done && sh -n "$R/usr/local/sbin/aksara-snapshot" && grep -q "doctor)" "$R/usr/local/bin/aksara"'
+need "aksara switch (menu, root helper, sudo rule 0440, valid)" 'sh -n "$R/usr/local/bin/aksara-switch" && sh -n "$R/usr/local/sbin/aksara-session-switch" && [ "$(stat -c %a "$R/etc/sudoers.d/aksara-switch")" = 440 ] && chroot "$R" visudo -c -f /etc/sudoers.d/aksara-switch >/dev/null && grep -q "switch)" "$R/usr/local/bin/aksara"'
+need "installer: pick one or more desktops" 'grep -q "^mode: required-multiple" "$R/etc/calamares/modules/packagechooser_desktop.conf"'
 need "snapshot before every aksara update (Timeshift installed)" 'chroot "$R" dpkg-query -W -f="\${Status}" timeshift 2>/dev/null | grep -q "install ok installed" && grep -q "aksara-snapshot auto" "$R/usr/local/bin/aksara"'
 need "battery limit service at boot" '[ -L "$R/etc/runlevels/default/aksara-battery" ]'
 need "Windows and other systems in the installed boot menu (os-prober)" 'grep -q "GRUB_DISABLE_OS_PROBER=false" "$R/etc/default/grub.d/aksara-os-prober.cfg" && chroot "$R" dpkg-query -W -f="\${Status}" os-prober 2>/dev/null | grep -q "install ok installed"'

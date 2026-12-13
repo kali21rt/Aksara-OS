@@ -1,0 +1,7 @@
+#!/bin/sh
+# aksara switch: sudo only reads a rule file that is root's and not writable by others.
+set -e
+chown root:root /etc/sudoers.d/aksara-switch
+chmod 0440 /etc/sudoers.d/aksara-switch
+chmod 0755 /usr/local/bin/aksara-switch /usr/local/sbin/aksara-session-switch
+visudo -c -f /etc/sudoers.d/aksara-switch >/dev/null

@@ -1,0 +1,79 @@
+#!/bin/sh
+# aksara-session-switch: the root half of "aksara switch". Ends your desktop completely
+# (nothing of it keeps running, so its RAM and CPU are free again) and logs you straight
+# back in to another desktop: no login screen, same account.
+#   sudo aksara-session-switch SESSION     SESSION: niri, i3, xfce or cinnamon (installed)
+#   aksara-session-switch --done           LightDM runs this as root when the new session
+#                                          starts: it removes the one-time automatic login
+# Allowed without a password for the sudo group (/etc/sudoers.d/aksara-switch): it can only
+# log the same user back in, once, to a desktop that is installed.
+set -u
+CONF=/etc/lightdm/lightdm.conf
+MARK=/var/lib/aksara/session-switch
+SETUP="/usr/local/sbin/aksara-session-switch --done"
+
+is_live() { grep -qw 'boot=live' /proc/cmdline; }
+
+# set KEY=VALUE in [Seat:*] of the main lightdm.conf (it is read last, so it wins)
+seat_set() {
+    key=$1 value=$2
+    [ -f "$CONF" ] || printf '[Seat:*]\n' > "$CONF"
+    sed -i -E "/^[[:space:]]*$key[[:space:]]*=/d" "$CONF"
+    if grep -q '^\[Seat:\*\]' "$CONF"; then
+        sed -i "/^\[Seat:\*\]/a $key=$value" "$CONF"
+    else
+        printf '\n[Seat:*]\n%s=%s\n' "$key" "$value" >> "$CONF"
+    fi
+}
+
+if [ "${1:-}" = --done ]; then
+    # never fail here: a failing session-setup-script would stop the login
+    if [ -f "$MARK" ] && ! is_live; then
+        sed -i -E '/^[[:space:]]*(autologin-user|autologin-user-timeout|autologin-session)[[:space:]]*=/d' "$CONF" 2>/dev/null
+        sed -i "\#^session-setup-script=$SETUP\$#d" "$CONF" 2>/dev/null
+    fi
+    rm -f "$MARK"
+    exit 0
+fi
+
+[ "$(id -u)" = 0 ] || { echo "run it through 'aksara switch'" >&2; exit 1; }
+session=${1:-}
+user=${SUDO_USER:-}
+case "$session" in niri|i3|xfce|cinnamon) ;; *) echo "unknown desktop: $session" >&2; exit 2 ;; esac
+[ -n "$user" ] && [ "$user" != root ] || { echo "no user to log back in" >&2; exit 2; }
+if [ ! -f "/usr/share/wayland-sessions/$session.desktop" ] &&
+   [ ! -f "/usr/share/xsessions/$session.desktop" ]; then
+    echo "$session is not installed" >&2
+    exit 3
+fi
+
+# the new desktop becomes the default one, and this user is logged in to it once
+seat_set user-session "$session"
+seat_set autologin-session "$session"
+if ! is_live; then
+    seat_set autologin-user "$user"
+    seat_set autologin-user-timeout 0
+    seat_set session-setup-script "$SETUP"
+    mkdir -p "${MARK%/*}" && : > "$MARK"
+fi
+# the user's own choice for the next normal login, too
+if [ -d /var/lib/AccountsService/users ]; then
+    f=/var/lib/AccountsService/users/$user
+    if [ -f "$f" ] && grep -q '^XSession=' "$f"; then
+        sed -i "s/^XSession=.*/XSession=$session/" "$f"
+    else
+        printf '[User]\nXSession=%s\n' "$session" >> "$f"
+    fi
+fi
+
+# end the old desktop completely, then start LightDM again (it logs straight in).
+# Detached: this script runs inside the session that is about to end.
+sid=$(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$user" '$3 == u && $4 == "seat0" {print $1; exit}')
+setsid -f sh -c "
+    sleep 1
+    [ -n '$sid' ] && loginctl terminate-session '$sid' 2>/dev/null
+    sleep 2
+    pkill -KILL -u '$user' -x 'niri|i3|eww|picom|quickshell|xfce4-session|xfce4-panel|xfwm4|xfdesktop|cinnamon|cinnamon-session|nemo-desktop' 2>/dev/null
+    rc-service lightdm restart >/dev/null 2>&1 || /etc/init.d/lightdm restart >/dev/null 2>&1
+" >/dev/null 2>&1
+exit 0

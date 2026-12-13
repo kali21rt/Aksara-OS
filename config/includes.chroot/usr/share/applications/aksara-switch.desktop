@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Switch desktop
+Comment=Move to Niri, i3, XFCE or Cinnamon; the one you leave stops completely
+Exec=aksara-switch
+Icon=preferences-desktop
+Terminal=false
+Type=Application
+Categories=System;Settings;
+Keywords=desktop;session;niri;i3;xfce;cinnamon;switch;

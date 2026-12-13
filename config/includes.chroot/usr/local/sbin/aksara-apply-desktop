@@ -1,13 +1,19 @@
 #!/bin/sh
 # Called by the Calamares 'aksaradesktop' job inside the installed system.
-# usage: aksara-apply-desktop <niri|i3|xfce|cinnamon>
-choice="${1:-niri}"
-case "$choice" in
-  niri|i3|xfce|cinnamon) ;;
-  *) echo "unknown desktop '$choice', using niri" >&2; choice=niri ;;
-esac
+# usage: aksara-apply-desktop DESKTOP [DESKTOP...]   (niri, i3, xfce, cinnamon)
+# Keeps the given desktops (XFCE always), removes the others; the first is the default.
+keep=""
+for d in "$@"; do
+  case "$d" in
+    niri|i3|xfce|cinnamon) keep="$keep $d" ;;
+    *) echo "unknown desktop '$d', skipped" >&2 ;;
+  esac
+done
+[ -n "$keep" ] || keep=" niri"
+choice=$(echo $keep | cut -d' ' -f1)
+wanted() { case " $keep " in *" $1 "*) return 0 ;; esac; return 1; }
 exec >>/var/log/aksara-desktop.log 2>&1
-echo "== apply desktop: $choice ($(date)) =="
+echo "== apply desktops:$keep (default $choice) ($(date)) =="
 export DEBIAN_FRONTEND=noninteractive
 
 NIRI_PKGS="waybar fuzzel swaylock swaybg mako-notifier wofi foot"
@@ -28,19 +34,19 @@ purge_set() {
   apt-get purge -y $list || echo "warning: purge failed: $list"
 }
 
-if [ "$choice" != niri ]; then
+if ! wanted niri; then
   # shellcheck disable=SC2086
   purge_set $NIRI_PKGS
   rm -f /usr/local/bin/niri /usr/local/bin/aksara-niri-session \
         /usr/share/wayland-sessions/niri.desktop /usr/share/xdg-desktop-portal/niri-portals.conf
 fi
-if [ "$choice" != i3 ]; then
+if ! wanted i3; then
   # shellcheck disable=SC2086
   purge_set $I3_PKGS
 fi
 # XFCE always stays: it is the rescue desktop at the login screen when another desktop
 # (or its bar) has a problem. Choosing it only makes it the default session.
-if [ "$choice" != cinnamon ]; then
+if ! wanted cinnamon; then
   # shellcheck disable=SC2086
   purge_set $CINNAMON_PKGS
 fi

@@ -193,6 +193,7 @@ case "${1:-help}" in
   drivers)    shift; exec aksara-drivers "$@" ;;
   battery)    shift; exec aksara-battery "$@" ;;
   snapshot)   shift; as_root /usr/local/sbin/aksara-snapshot "$@"; exit $? ;;
+  switch)     shift; exec aksara-switch "$@" ;;
   version)    cmd_version ;;
   help|-h|--help) usage ;;
   *) echo "aksara: unknown command '$1'" >&2; usage >&2; exit 2 ;;

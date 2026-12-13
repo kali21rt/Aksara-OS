@@ -1,0 +1,2 @@
+# aksara switch: log the same user back in to another installed desktop, once
+%sudo ALL=(root) NOPASSWD: /usr/local/sbin/aksara-session-switch

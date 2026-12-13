@@ -51,6 +51,7 @@ client.background       $bg
 # ---------------------------------------------------------------- keys
 bindsym $mod+Return exec aksara-terminal
 bindsym $mod+d exec rofi -show drun
+bindsym $mod+Shift+d exec --no-startup-id aksara-switch
 bindsym $mod+Tab exec rofi -show window
 bindsym $mod+e exec thunar
 bindsym $mod+w exec aksara-i3-theme pick

@@ -26,6 +26,11 @@ add    usr/local/sbin/aksara-snapshot
 add    etc/xdg/autostart/aksara-update-notify.desktop
 add    usr/local/sbin/aksara-system-update
 
+# aksara switch: move to another installed desktop, the old one stops completely
+add    usr/local/bin/aksara-switch usr/local/sbin/aksara-session-switch
+add    usr/share/applications/aksara-switch.desktop etc/sudoers.d/aksara-switch
+hook   5300-aksara-switch.hook.chroot
+
 # swap in RAM (zram)
 add    etc/init.d/aksara-zram
 add    etc/sysctl.d/90-aksara-zram.conf
