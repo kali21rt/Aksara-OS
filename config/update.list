@@ -36,6 +36,9 @@ add    usr/local/bin/aksara-switch usr/local/sbin/aksara-session-switch
 add    usr/share/applications/aksara-switch.desktop etc/sudoers.d/aksara-switch
 hook   5300-aksara-switch.hook.chroot
 
+# niri stays tiling (pakem 0.9.17): every account loses the old floating mode
+hook   5310-aksara-niri-tiling.hook.chroot
+
 # swap in RAM (zram)
 add    etc/init.d/aksara-zram
 add    etc/sysctl.d/90-aksara-zram.conf

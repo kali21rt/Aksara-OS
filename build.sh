@@ -22,8 +22,8 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 WS=$PWD
 
 # ---------------------------------------------------------------- settings
-PAKEM_VERSION=0.9.16
-PAKEM_MD5=c95e9b3bef29e757fc623e9c3741d62b
+PAKEM_VERSION=0.9.17
+PAKEM_MD5=75622d7d88c2fdc3bda3b375e143eae1
 NIRI_VERSION=v26.04          # niri release built from source
 MATUGEN_VERSION=4.1.0
 TARBALL=${1:-$HOME/Downloads/aksara-niri-$PAKEM_VERSION.tar.gz}
@@ -105,7 +105,7 @@ NCFG=$STAGE/etc/skel/.config/niri/config.kdl
 grep -q 'spawn-at-startup "aksara-audio-start"' "$NCFG" \
   || perl -0pi -e 's/^(spawn-at-startup "aksara-bar"\n)/$1spawn-at-startup "aksara-audio-start"\n/m' "$NCFG"
 grep -q 'include "aksara/windows.kdl"' "$NCFG" \
-  || printf '\n// Aksara OS: window mode and minimize (aksara-windows float|tile)\ninclude "aksara/windows.kdl"\n' >> "$NCFG"
+  || printf '\n// Aksara OS: hide and bring back windows (aksara-windows)\ninclude "aksara/windows.kdl"\n' >> "$NCFG"
 grep -q 'spawn-at-startup "aksara-audio-start"' "$NCFG" || stop "could not add the audio start to pakem's niri config"
 grep -q 'include "aksara/windows.kdl"' "$NCFG" || stop "could not add the windows include to pakem's niri config"
 grep -rq 'lxpolkit\|polkit-gnome' "$STAGE/etc/skel/.config/niri/" && stop "pakem's niri config starts a second polkit agent"

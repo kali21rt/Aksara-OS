@@ -1,0 +1,13 @@
+#!/bin/sh
+# Niri stays a tiling canvas (pakem 0.9.17): free floating windows are the i3 session's.
+# The system update rewrites each account's ~/.config/niri/aksara/windows.kdl (pakem's own
+# updater leaves that file alone), so no account keeps the old floating mode. In the
+# image build there are no accounts yet, so this does nothing there.
+for home in /home/*; do
+    f="$home/.config/niri/aksara/windows.kdl"
+    [ -f "$f" ] || continue
+    owner=$(stat -c %U "$home")
+    runuser -u "$owner" -- /usr/local/bin/aksara-windows write "$f" 2>/dev/null \
+        || { /usr/local/bin/aksara-windows write "$f" && chown "$owner": "$f"; }
+done
+exit 0

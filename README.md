@@ -85,9 +85,8 @@ Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
 - **Laptop care**: the screen locks before sleep, battery notices (and sleep at 3 %), a
   notice when the disk is almost full, flash drives open when plugged in, and Power saver,
   Balanced or Performance without a password.
-- **Windows**: Super+X hides a window (minimize) and Super+Shift+X brings it back;
-  `aksara-windows float` lets windows float freely with title bars, `aksara-windows tile`
-  goes back to Niri's scrolling layout.
+- **Windows**: Super+X hides a window (minimize) and Super+Shift+X brings it back. Niri
+  stays a scrolling tiling canvas; for free floating windows, use the i3 session.
 - **Light mode** turns off blur, sound bars and batik to use less memory.
 - **The bar always exists**: if the shell fails, a simple Waybar bar takes over with a
   button to try again.

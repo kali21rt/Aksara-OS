@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
-"""aksara-windows: window mode (floating or tiling) and minimize for the Aksara Niri session.
+"""aksara-windows: hide and bring back windows in the Aksara Niri session (niri has no
+minimize of its own). Niri stays a tiling canvas: free floating windows are the i3 session's.
 
-  aksara-windows float          every new window opens floating, existing windows float too
-  aksara-windows tile           back to niri's scrolling tiling
-  aksara-windows toggle         switch between the two
-  aksara-windows status         print the mode: float or tile
-  aksara-windows minimize       hide the focused window
-  aksara-windows restore        bring back the window hidden last
+  aksara-windows minimize       hide the focused window (Super+X)
+  aksara-windows restore        bring back the window hidden last (Super+Shift+X)
   aksara-windows list [--json]  the hidden windows
-  aksara-windows write MODE FILE  only write the niri include (used by the image build)
+  aksara-windows status         prints "tile" (kept for older callers)
+  aksara-windows write FILE     write the niri include (used by the image build and the
+                                system update)
 
-The mode lives in ~/.config/niri/aksara/windows.kdl, included at the end of niri's
-config.kdl, so it wins over the settings above it. Niri has no minimize of its own:
-hidden windows go to a workspace at the bottom, and restore brings them back.
+Hidden windows go to a workspace at the bottom, and restore brings them back. The binds
+live in ~/.config/niri/aksara/windows.kdl, included at the end of niri's config.kdl.
 """
 import json
 import os
@@ -24,94 +22,22 @@ CONF = os.path.join(HOME, ".config/niri/aksara/windows.kdl")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 STATE = os.path.join(RUNTIME, "aksara-hidden-%d.json" % os.getuid())
 
-TEMPLATE = """// Written by aksara-windows: window mode and minimize. Change it with
-//   aksara-windows float | tile | toggle    (or Super+Alt+F)
-// mode: {mode}
+TEMPLATE = """// Hiding windows (Aksara OS: aksara-windows; niri has no minimize).
+// niri stays a tiling canvas: free floating windows are the i3 session's.
+// mode: tile
 
-// Apps draw their own title bars, so windows can be dragged and resized
-// from the top and the edges.
+// Apps draw their own title bars (Edit mode > Look > Title-bar buttons).
 prefer-no-csd false
-{rule}
-binds {{
-    Mod+X hotkey-overlay-title="Hide the window (minimize)" {{ spawn "aksara-windows" "minimize"; }}
-    Mod+Shift+X hotkey-overlay-title="Bring back the last hidden window" {{ spawn "aksara-windows" "restore"; }}
-    Mod+Shift+V hotkey-overlay-title="Float or tile this window" {{ toggle-window-floating; }}
-    Mod+Alt+F hotkey-overlay-title="All windows: floating or tiling" {{ spawn "aksara-windows" "toggle"; }}
-}}
-"""
 
-FLOAT_RULE = """
-// Every new window opens floating, all on one workspace: move it with Super and the
-// left mouse button (or its title bar), resize it with Super and the right button.
-window-rule {
-    open-floating true
-}
-
-// Floating windows get a soft shadow, so they look lifted off the wallpaper. Their
-// background blur is off: it stayed behind at the old place after a move.
-window-rule {
-    match is-floating=true
-    shadow {
-        on
-        softness 40
-        spread 3
-        offset x=0 y=10
-        color "#00000066"
-    }
-    background-effect {
-        blur false
-    }
-}
-
-// Windows in the back are a little see-through, so the stack reads as layers;
-// the window in use stays solid.
-window-rule {
-    match is-floating=true is-active=false
-    opacity 0.92
-}
-
-// Floating windows pop in: they grow from 88 % and rise a little while fading in,
-// and shrink a little while fading out. If a shader fails, niri uses its own animation.
-animations {
-    window-open {
-        duration-ms 320
-        curve "ease-out-expo"
-        custom-shader r"
-            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
-                float p = niri_clamped_progress;
-                float scale = 0.88 + 0.12 * p;
-                vec2 uv = (coords_geo.xy - vec2(0.5)) / scale + vec2(0.5);
-                uv.y -= (1.0 - p) * 0.04;
-                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-                    return vec4(0.0);
-                }
-                vec3 coords_tex = niri_geo_to_tex * vec3(uv, 1.0);
-                return texture2D(niri_tex, coords_tex.st) * p;
-            }
-        "
-    }
-    window-close {
-        duration-ms 220
-        curve "ease-out-quad"
-        custom-shader r"
-            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
-                float p = niri_clamped_progress;
-                float scale = 1.0 - 0.08 * p;
-                vec2 uv = (coords_geo.xy - vec2(0.5)) / scale + vec2(0.5);
-                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-                    return vec4(0.0);
-                }
-                vec3 coords_tex = niri_geo_to_tex * vec3(uv, 1.0);
-                return texture2D(niri_tex, coords_tex.st) * (1.0 - p);
-            }
-        "
-    }
+binds {
+    Mod+X hotkey-overlay-title="Hide the window (minimize)" { spawn "aksara-windows" "minimize"; }
+    Mod+Shift+X hotkey-overlay-title="Bring back the last hidden window" { spawn "aksara-windows" "restore"; }
 }
 """
 
 
-def render(mode):
-    return TEMPLATE.format(mode=mode, rule=FLOAT_RULE if mode == "float" else "")
+def render(mode="tile"):
+    return TEMPLATE
 
 
 def niri(*args):
@@ -141,46 +67,6 @@ def write_atomic(path, text):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
     os.replace(tmp, path)
-
-
-def current_mode():
-    try:
-        with open(CONF, encoding="utf-8") as f:
-            for line in f:
-                if line.startswith("// mode: "):
-                    return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
-    return "tile"
-
-
-def set_mode(mode):
-    old = None
-    try:
-        with open(CONF, encoding="utf-8") as f:
-            old = f.read()
-    except OSError:
-        pass
-    write_atomic(CONF, render(mode))
-    check = subprocess.run(["niri", "validate"], capture_output=True, text=True)
-    if check.returncode != 0:
-        if old is None:
-            os.remove(CONF)
-        else:
-            write_atomic(CONF, old)
-        sys.exit("aksara-windows: niri does not accept the new config, kept the old one:\n"
-                 + (check.stderr or check.stdout).strip())
-    # existing windows follow the mode too (new ones follow the window rule)
-    if os.environ.get("NIRI_SOCKET"):
-        hidden = set(load_state()["windows"])
-        for w in niri("windows") or []:
-            if w["id"] in hidden:
-                continue
-            if bool(w.get("is_floating")) != (mode == "float"):
-                action("toggle-window-floating", "--id", str(w["id"]))
-    notify("Floating windows: drag with Super + left button" if mode == "float"
-           else "Tiling windows: niri arranges them in columns")
-    print(mode)
 
 
 def load_state():
@@ -254,20 +140,19 @@ def list_hidden(as_json):
 
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "status"
-    if cmd in ("float", "tile"):
-        set_mode(cmd)
-    elif cmd == "toggle":
-        set_mode("tile" if current_mode() == "float" else "float")
-    elif cmd == "status":
-        print(current_mode())
+    if cmd == "status":
+        print("tile")
+    elif cmd in ("float", "tile", "toggle"):
+        print("aksara-windows: niri stays a tiling canvas; floating windows are the i3 session's")
+        return 0 if cmd == "tile" else 1
     elif cmd == "minimize":
         minimize()
     elif cmd == "restore":
         restore()
     elif cmd == "list":
         list_hidden("--json" in argv)
-    elif cmd == "write" and len(argv) == 4 and argv[2] in ("float", "tile"):
-        write_atomic(argv[3], render(argv[2]))
+    elif cmd == "write" and len(argv) in (3, 4):
+        write_atomic(argv[-1], render())       # "write FILE" (older: "write tile FILE")
     else:
         print(__doc__.strip())
         return 0 if cmd in ("help", "-h", "--help") else 2

@@ -237,6 +237,7 @@ need "trim: two text consoles (F1, F2)" '[ "$(grep -cE "^[1-6]:[0-9]+:respawn:.*
 need "trim: modemmanager removed" '! chroot "$R" dpkg-query -W -f="\${Status}" modemmanager 2>/dev/null | grep -q "install ok installed"'
 need "SysRq on" 'grep -q "kernel.sysrq = 1" "$R/etc/sysctl.d/90-aksara-sysrq.conf"'
 need "aksara-windows installed" 'chroot "$R" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" /usr/local/bin/aksara-windows && [ -x "$R/usr/local/bin/aksara-windows" ]'
+need "niri stays tiling (no floating window rule, no float keys)" '! grep -q "open-floating\|toggle-window-floating\|aksara-windows\" \"toggle" "$R/etc/skel/.config/niri/aksara/windows.kdl"'
 need "niri config includes aksara/windows.kdl once" '[ "$(grep -c "include \"aksara/windows.kdl\"" "$R/etc/skel/.config/niri/config.kdl")" -eq 1 ] && [ -f "$R/etc/skel/.config/niri/aksara/windows.kdl" ]'
 need "niri config starts the audio" 'grep -q "spawn-at-startup \"aksara-audio-start\"" "$R/etc/skel/.config/niri/config.kdl"'
 need "~/Pictures/Wallpapers for new users" '[ -d "$R/etc/skel/Pictures/Wallpapers" ]'
