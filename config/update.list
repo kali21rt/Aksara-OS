@@ -79,3 +79,7 @@ hook   5290-aksara-trim-services.hook.chroot
 hook   9990-aksara-apt-secure.hook.chroot
 hook   5270-aksara-flatpak-dirs.hook.chroot
 hook   0300-os-release.hook.chroot
+
+# aliases for every bash user, in /etc/bash.bashrc (lavat in the wallpaper's colors);
+# the files in each home are not touched
+hook   0125-aksara-bash-aliases.hook.chroot

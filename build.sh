@@ -26,6 +26,11 @@ PAKEM_VERSION=0.9.21
 PAKEM_MD5=76ce01e52d7f9285502b9565a91e583a
 NIRI_VERSION=v26.04          # niri release built from source
 MATUGEN_VERSION=4.1.0
+LAVAT_TAG=v3.0.0             # lavat, built from source (github.com/AngelJumbo/lavat)
+LAVAT_COMMIT=b354ec8c4091e5eed28fd0757ea665132c210546
+LAVAT_SHA256="9cf75260043cb6dc2c62c84b185e7fcb33fb3fa2c38ad1ecfa7cc051368d3363  lavat.c
+0ebef83bf8acfacea1cfc8ed78886eb46bd28f915e1217c07577bf08801a95b8  termbox.h
+9617bfdb09129fa71bce8b10fba99fe7985a132f58a6345b1df95e0984971dae  LICENSE"
 TARBALL=${1:-$HOME/Downloads/aksara-niri-$PAKEM_VERSION.tar.gz}
 
 INC=config/includes.chroot
@@ -146,6 +151,39 @@ INNER
 fi
 install -D -m755 cache-niri/niri "$INC/usr/local/bin/niri"
 mkdir -p "$INC/usr/lib/x86_64-linux-gnu" && cp -a cache-niri/lib/. "$INC/usr/lib/x86_64-linux-gnu/"
+
+# lavat, the terminal lava lamp (MIT; its bundled termbox.h is MIT too). Not in Devuan;
+# pakem's aksara-lavat colors it. Pinned commit, every source file checked, built once.
+if [ -x cache-lavat/lavat ] && [ "$(cat cache-lavat/lavat.commit 2>/dev/null)" = "$LAVAT_COMMIT" ]; then
+  echo "  reusing cache-lavat/lavat ($LAVAT_TAG)"
+else
+  echo "  building lavat $LAVAT_TAG in Debian 13 (1 min, once)"
+  rm -rf cache-lavat && mkdir -p cache-lavat
+  cat > logs/lavat-inner.sh <<INNER
+#!/bin/bash
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends build-essential git ca-certificates
+git clone --depth 1 --branch $LAVAT_TAG https://github.com/AngelJumbo/lavat.git /src/lavat
+cd /src/lavat
+[ "\$(git rev-parse HEAD)" = "$LAVAT_COMMIT" ]
+sha256sum -c - <<SUMS
+$LAVAT_SHA256
+SUMS
+gcc -O2 -Wall -o lavat lavat.c
+install -m755 lavat /out/lavat
+install -m644 LICENSE /out/LICENSE
+awk '{print} /\*\//{exit}' termbox.h > /out/LICENSE.termbox
+echo $LAVAT_COMMIT > /out/lavat.commit
+chown -R "\$HOST_UID:\$HOST_UID" /out
+INNER
+  in_debian logs/lavat-inner.sh logs/lavat-build.log -v "$WS/cache-lavat:/out:Z"
+  [ -x cache-lavat/lavat ] || { tail -30 logs/lavat-build.log; stop "lavat was not built (log: logs/lavat-build.log)"; }
+fi
+install -D -m755 cache-lavat/lavat "$INC/usr/local/bin/lavat"
+install -D -m644 cache-lavat/LICENSE "$INC/usr/share/doc/lavat/LICENSE"
+install -D -m644 cache-lavat/LICENSE.termbox "$INC/usr/share/doc/lavat/LICENSE.termbox"
 
 step "4. X11 apps: xwayland-satellite"
 cat > logs/xwls-check.sh <<'INNER'

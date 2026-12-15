@@ -121,7 +121,8 @@ for s in login logout notify switch; do chk usr/share/sounds/aksara/$s.wav; done
 for s in niri i3 xfce cinnamon; do chk usr/share/aksara/shortcuts/$s.tsv; done
 need "terminal stays clean: no fastfetch autorun" "! grep -q fastfetch $R/etc/skel/.bashrc"
 need "Nusantara MOTD hooked into .bashrc" "grep -q aksara-motd $R/etc/skel/.bashrc"
-need "lavat alias (pakem aksara-lavat) in .bashrc and fish" "grep -q '^alias lavat=aksara-lavat' $R/etc/skel/.bashrc && grep -q 'alias lavat aksara-lavat' $R/etc/fish/conf.d/aksara.fish"
+need "lavat alias in /etc/bash.bashrc only (not in skel) and in fish" "grep -q 'alias lavat=aksara-lavat' $R/etc/bash.bashrc && ! grep -q 'alias lavat' $R/etc/skel/.bashrc && grep -q 'alias lavat aksara-lavat' $R/etc/fish/conf.d/aksara.fish"
+need "lavat built from source, with its licenses" "chroot $R /usr/local/bin/lavat -h >/dev/null && test -s $R/usr/share/doc/lavat/LICENSE && test -s $R/usr/share/doc/lavat/LICENSE.termbox"
 need "aksara-motd runs" "AKSARA_BIN_DIR=/usr/local/bin chroot $R python3 /usr/local/bin/aksara-motd --plain --force >/dev/null"
 
 echo "-- Plymouth --"

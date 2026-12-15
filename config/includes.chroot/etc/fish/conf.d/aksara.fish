@@ -8,5 +8,7 @@ if status is-interactive
     set -g fish_color_quote c4a03e
     set -g fish_color_error ff6b5a
     # lavat in the wallpaper's colors (pakem's aksara-lavat)
-    alias lavat aksara-lavat
+    if command -q aksara-lavat
+        alias lavat aksara-lavat
+    end
 end

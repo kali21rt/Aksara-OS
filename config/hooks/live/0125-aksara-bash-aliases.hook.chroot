@@ -1,0 +1,17 @@
+#!/bin/sh
+# Aksara OS: aliases for every bash user, kept in one place: /etc/bash.bashrc (read by every
+# interactive bash). The files in each home are never touched. Runs in the image build and
+# in the system update; the block is replaced, so running it again changes nothing.
+set -e
+f=/etc/bash.bashrc
+[ -f "$f" ] || { echo "bash aliases: no $f, skipped"; exit 0; }
+sed -i '/^# >>> aksara-aliases$/,/^# <<< aksara-aliases$/d' "$f"
+cat >> "$f" <<'RC'
+# >>> aksara-aliases
+# lavat (the terminal lava lamp) in the wallpaper's colors: pakem's aksara-lavat
+if command -v aksara-lavat >/dev/null 2>&1; then
+    alias lavat=aksara-lavat
+fi
+# <<< aksara-aliases
+RC
+echo "bash aliases: in $f"

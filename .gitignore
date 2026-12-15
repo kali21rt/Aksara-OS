@@ -30,6 +30,8 @@
 /config/includes.chroot/usr/local/bin/xwayland-satellite
 /config/includes.chroot/usr/local/bin/aksara-measure-memory
 /config/includes.chroot/usr/local/bin/niri
+/config/includes.chroot/usr/local/bin/lavat
+/config/includes.chroot/usr/share/doc/lavat/
 # Old backups from the 0.4 and 0.5 days
 /backup-*/
 # Old script copies
