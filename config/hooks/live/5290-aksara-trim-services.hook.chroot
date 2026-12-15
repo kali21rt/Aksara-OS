@@ -1,6 +1,6 @@
 #!/bin/sh
 # --- Aksara OS trim (shared by the image hook and the update script) ---
-# Services a desktop does not need at boot. Measured on a ThinkCentre M710q: each is small,
+# Services a desktop does not need at boot. Measured on a ThinkCentre M910q: each is small,
 # together they cost RAM, boot time and wakeups.
 #   ModemManager  mobile (3G/4G USB) modems; NetworkManager starts it over D-Bus anyway
 #   avahi, rsync  network service discovery, an rsync server

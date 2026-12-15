@@ -1,7 +1,7 @@
 #!/bin/sh
 # Aksara OS: niri asks elogind (libseat's logind backend) for the screen, keyboard and mouse.
 # seatd running next to elogind fought over the display once LightDM's login screen had
-# used it: niri started but found no screen (ThinkCentre M710q, login through LightDM).
+# used it: niri started but found no screen (ThinkCentre M910q, login through LightDM).
 set -e
 LIB=$(ls /usr/lib/x86_64-linux-gnu/libseat.so.1* 2>/dev/null | head -n 1)
 if [ -z "$LIB" ] || ! grep -q 'org.freedesktop.login1' "$LIB"; then

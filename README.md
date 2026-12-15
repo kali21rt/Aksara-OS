@@ -44,7 +44,7 @@ To be honest, it is not as light as it could be yet, because the shell is writte
 
 ## Screenshots
 
-Taken on a ThinkCentre M710q (Intel Core i3-7100) with Aksara OS 0.98.
+Taken on a ThinkCentre M910q (Intel Core i3-7100) with Aksara OS 0.98.
 
 | | |
 |---|---|
@@ -194,7 +194,7 @@ Cinnamon and the new i3 look come with a fresh install.
 
 ## Known issues in Aksara OS 1
 
-- Tested only on a ThinkPad L14 Gen 2 (Intel 11th gen), a ThinkCentre M710q (Intel 7th gen)
+- Tested only on a ThinkPad L14 Gen 2 (Intel 11th gen), a ThinkCentre M910q (Intel 7th gen)
   and in QEMU so far.
 - Secure Boot has not been tested.
 - The niri binary and the desktop shell's programs are not updated by `aksara update` yet;

@@ -961,7 +961,7 @@ cat > $HK/5280-aksara-seat.hook.chroot <<'HOOK'
 #!/bin/sh
 # Aksara OS: niri asks elogind (libseat's logind backend) for the screen, keyboard and mouse.
 # seatd running next to elogind fought over the display once LightDM's login screen had
-# used it: niri started but found no screen (ThinkCentre M710q, login through LightDM).
+# used it: niri started but found no screen (ThinkCentre M910q, login through LightDM).
 set -e
 LIB=$(ls /usr/lib/x86_64-linux-gnu/libseat.so.1* 2>/dev/null | head -n 1)
 if [ -z "$LIB" ] || ! grep -q 'org.freedesktop.login1' "$LIB"; then
@@ -1075,7 +1075,7 @@ fi
 # Aksara OS: on slower computers niri started while LightDM's login screen (Xorg) or the
 # boot splash (plymouthd) still held the graphics card. niri then logged
 # "error adding device: ... Resource temporarily unavailable", ran on without a screen
-# and never tried again (black screen, ThinkCentre M710q). Wait until both are gone
+# and never tried again (black screen, ThinkCentre M910q). Wait until both are gone
 # (10 s at most), and start niri again if it still could not open the card.
 LOG="$HOME/.cache/aksara-niri-session.log"
 i=0

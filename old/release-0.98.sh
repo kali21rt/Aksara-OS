@@ -38,7 +38,7 @@ sha256sum -c "$ISO.sha256"
 echo "##### 3. README and screenshots"
 R=$(ls -t "$HOME"/Downloads/README*.md 2>/dev/null | head -n 1 || true)
 [ -n "$R" ] || stop "no README*.md in Downloads"
-grep -q '^## Features' "$R" && grep -q 'Taken on a ThinkCentre M710q' "$R" \
+grep -q '^## Features' "$R" && grep -q 'Taken on a ThinkCentre M910q' "$R" \
   || stop "$R is an older README: download the newest README.md from the chat again"
 cp "$R" README.md
 echo "  README.md from $R"
@@ -107,7 +107,7 @@ sha256sum -c aksara-os-0.98-amd64.iso.sha256
 - The desktop does not appear: choose *Aksara OS (Live, safe mode: i3)* in the boot menu, or log in to Budgie
 - Please open an issue with the output of `cat /etc/aksara-build-id` and Settings > System > Copy info
 
-**Known issues**: see the README. Tested on a ThinkPad L14 Gen 2, a ThinkCentre M710q and QEMU; Secure Boot is untested. XFCE, Cinnamon and the themed i3 come with Aksara OS 1.
+**Known issues**: see the README. Tested on a ThinkPad L14 Gen 2, a ThinkCentre M910q and QEMU; Secure Boot is untested. XFCE, Cinnamon and the themed i3 come with Aksara OS 1.
 
 This is a beta made as a hobby project. Thank you for trying it.
 NOTES

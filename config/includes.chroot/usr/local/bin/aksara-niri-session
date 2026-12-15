@@ -40,7 +40,7 @@ fi
 # Aksara OS: on slower computers niri started while LightDM's login screen (Xorg) or the
 # boot splash (plymouthd) still held the graphics card. niri then logged
 # "error adding device: ... Resource temporarily unavailable", ran on without a screen
-# and never tried again (black screen, ThinkCentre M710q). Wait until both are gone
+# and never tried again (black screen, ThinkCentre M910q). Wait until both are gone
 # (10 s at most), and start niri again if it still could not open the card.
 LOG="$HOME/.cache/aksara-niri-session.log"
 i=0
