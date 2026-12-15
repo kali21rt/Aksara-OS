@@ -1,5 +1,6 @@
 #!/bin/sh
 # Terminals stay clean: no fastfetch on start. A short Nusantara greeting replaces it.
+# lavat runs as pakem's aksara-lavat (wallpaper colors).
 for f in /etc/skel/.bashrc /root/.bashrc; do
   [ -f "$f" ] || continue
   sed -i '/fastfetch/d' "$f"
@@ -13,6 +14,15 @@ if [ -n "$PS1" ] && [ -t 1 ] && [ -z "$AKSARA_MOTD_SHOWN" ] && command -v aksara
   aksara-motd
 fi
 # <<< aksara-motd
+RC
+  fi
+  if ! grep -q '>>> aksara-lavat' "$f"; then
+    cat >> "$f" <<'RC'
+
+# >>> aksara-lavat
+# lavat (the terminal lava lamp) in the wallpaper's colors (pakem's aksara-lavat)
+alias lavat=aksara-lavat
+# <<< aksara-lavat
 RC
   fi
 done

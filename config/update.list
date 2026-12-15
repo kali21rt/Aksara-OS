@@ -36,7 +36,8 @@ add    usr/local/bin/aksara-switch usr/local/sbin/aksara-session-switch
 add    usr/share/applications/aksara-switch.desktop etc/sudoers.d/aksara-switch
 hook   5300-aksara-switch.hook.chroot
 
-# niri stays tiling (pakem 0.9.17): every account loses the old floating mode
+# niri stays tiling (pakem 0.9.17, no forced title bars since 0.9.19): every account
+# gets the current windows.kdl
 hook   5310-aksara-niri-tiling.hook.chroot
 
 # swap in RAM (zram)

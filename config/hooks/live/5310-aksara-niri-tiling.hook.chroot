@@ -1,5 +1,7 @@
 #!/bin/sh
 # Niri stays a tiling canvas (pakem 0.9.17): free floating windows are the i3 session's.
+# Since pakem 0.9.19 the file has no "prefer-no-csd false" (kitty and Qt windows lost their
+# own title bars and the dead minimize button).
 # The system update rewrites each account's ~/.config/niri/aksara/windows.kdl (pakem's own
 # updater leaves that file alone), so no account keeps the old floating mode. In the
 # image build there are no accounts yet, so this does nothing there.

@@ -2,8 +2,10 @@
 // niri stays a tiling canvas: free floating windows are the i3 session's.
 // mode: tile
 
-// Apps draw their own title bars (Edit mode > Look > Title-bar buttons).
-prefer-no-csd false
+// No "prefer-no-csd false" here: config.kdl asks apps to leave their title
+// bars to niri (which draws none), so kitty and Qt windows (Aksara Settings
+// too) have no bar and no dead minimize button. GTK apps keep their header
+// bar; its buttons follow Edit mode > Look > Title-bar buttons.
 
 binds {
     Mod+X hotkey-overlay-title="Hide the window (minimize)" { spawn "aksara-windows" "minimize"; }

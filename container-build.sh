@@ -121,6 +121,7 @@ for s in login logout notify switch; do chk usr/share/sounds/aksara/$s.wav; done
 for s in niri i3 xfce cinnamon; do chk usr/share/aksara/shortcuts/$s.tsv; done
 need "terminal stays clean: no fastfetch autorun" "! grep -q fastfetch $R/etc/skel/.bashrc"
 need "Nusantara MOTD hooked into .bashrc" "grep -q aksara-motd $R/etc/skel/.bashrc"
+need "lavat alias (pakem aksara-lavat) in .bashrc and fish" "grep -q '^alias lavat=aksara-lavat' $R/etc/skel/.bashrc && grep -q 'alias lavat aksara-lavat' $R/etc/fish/conf.d/aksara.fish"
 need "aksara-motd runs" "AKSARA_BIN_DIR=/usr/local/bin chroot $R python3 /usr/local/bin/aksara-motd --plain --force >/dev/null"
 
 echo "-- Plymouth --"
@@ -239,6 +240,7 @@ need "SysRq on" 'grep -q "kernel.sysrq = 1" "$R/etc/sysctl.d/90-aksara-sysrq.con
 need "aksara-windows installed" 'chroot "$R" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" /usr/local/bin/aksara-windows && [ -x "$R/usr/local/bin/aksara-windows" ]'
 need "niri stays tiling (no floating window rule, no float keys)" '! grep -q "open-floating\|toggle-window-floating\|aksara-windows\" \"toggle" "$R/etc/skel/.config/niri/aksara/windows.kdl"'
 need "niri config includes aksara/windows.kdl once" '[ "$(grep -c "include \"aksara/windows.kdl\"" "$R/etc/skel/.config/niri/config.kdl")" -eq 1 ] && [ -f "$R/etc/skel/.config/niri/aksara/windows.kdl" ]'
+need "niri windows.kdl does not force client title bars (pakem 0.9.19)" '! grep -q "^prefer-no-csd false" "$R/etc/skel/.config/niri/aksara/windows.kdl"'
 need "niri config starts the audio" 'grep -q "spawn-at-startup \"aksara-audio-start\"" "$R/etc/skel/.config/niri/config.kdl"'
 need "~/Pictures/Wallpapers for new users" '[ -d "$R/etc/skel/Pictures/Wallpapers" ]'
 need "Flatpak menu and icon folders" '[ -d "$R/var/lib/flatpak/exports/share/applications" ] && [ -d "$R/var/lib/flatpak/exports/share/icons/hicolor" ]'
